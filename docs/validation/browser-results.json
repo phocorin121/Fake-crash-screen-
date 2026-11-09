@@ -3,102 +3,122 @@
   "viewport": "390×844, DPR 2; 320×568, 768×1024, 1440×900",
   "results": [
     {
-      "name": "All 19 home cards open the matching preview and start experience",
+      "name": "All 18 home cards open the matching preview and start experience",
       "status": "passed",
-      "milliseconds": 7905
+      "milliseconds": 7344
     },
     {
       "name": "Three size screens contain all 28 exact bilingual species names and readable sizes; mixed and preferences persist",
       "status": "passed",
-      "milliseconds": 7635
+      "milliseconds": 7341
     },
     {
       "name": "Settings opens Settings; localized controls, saved preferences and malformed storage recover",
       "status": "passed",
-      "milliseconds": 1483
+      "milliseconds": 1147
     },
     {
       "name": "Taps, fog/smudge swipes, bubble dragging, restart and tap-to-flee work",
       "status": "passed",
-      "milliseconds": 3781
+      "milliseconds": 3543
     },
     {
       "name": "Two-second exit survives small finger jitter; ordinary taps/swipes do not exit",
       "status": "passed",
-      "milliseconds": 7297
+      "milliseconds": 7173
     },
     {
       "name": "Delayed starts wait five seconds; cancelled countdowns stay cancelled; Explore honors delay and long press",
       "status": "passed",
-      "milliseconds": 18407
+      "milliseconds": 18629
     },
     {
       "name": "All seven fictional Explore themes, feed growth and language changes work",
       "status": "passed",
-      "milliseconds": 2848
+      "milliseconds": 3054
     },
     {
       "name": "Reduced motion freezes creatures but preserves tap and exit; hidden-tab handler pauses animation",
       "status": "passed",
-      "milliseconds": 1597
+      "milliseconds": 1673
     },
     {
       "name": "Gait stops with planted feet, turning is bounded, edges re-enter, ants avoid overlap and cache is bounded",
       "status": "passed",
-      "milliseconds": 350
+      "milliseconds": 289
     },
     {
       "name": "320px phone, tablet, desktop and DPR 2 layouts preserve controls and resize state",
       "status": "passed",
-      "milliseconds": 996
+      "milliseconds": 884
     },
     {
       "name": "Battery simulation reaches zero and restarting restores it",
       "status": "passed",
-      "milliseconds": 602
+      "milliseconds": 534
     },
     {
       "name": "Ten millipedes render with bounded caching; desktop frame timings recorded",
       "status": "passed",
-      "milliseconds": 2827
+      "milliseconds": 2802
     },
     {
       "name": "Photo sprites are transparent, reset button is absent, backgrounds and uploaded photos persist",
       "status": "passed",
-      "milliseconds": 1987
+      "milliseconds": 1999
     },
     {
       "name": "Photographic glass previews load, taps place cracks/holes, and static effects stop redrawing",
       "status": "passed",
-      "milliseconds": 803
+      "milliseconds": 755
     },
     {
       "name": "Requested display effects have real previews and visible initial state; battery starts at 1%; dry-water stains are removed",
       "status": "passed",
-      "milliseconds": 2399
+      "milliseconds": 2036
     },
     {
       "name": "Fingerprint ridges can be added and wiped; protector dust is visible, tappable, and restartable",
       "status": "passed",
-      "milliseconds": 1318
+      "milliseconds": 1360
     },
     {
       "name": "Fictional photo posts open and close; all feed themes use the packaged image atlas",
       "status": "passed",
-      "milliseconds": 403
+      "milliseconds": 399
+    },
+    {
+      "name": "Reference LCD columns and dense failed-display rows render across the screen with reduced-motion stability",
+      "status": "passed",
+      "milliseconds": 1162
+    },
+    {
+      "name": "Battery caption uses the exact remaining-1-percent wording in both languages",
+      "status": "passed",
+      "milliseconds": 246
+    },
+    {
+      "name": "Standalone spider is merged into Medium; hair replaces eyelashes and starts at one strand",
+      "status": "passed",
+      "milliseconds": 1516
+    },
+    {
+      "name": "Crypto Explore uses sixteen distinct portrait posts in three columns",
+      "status": "passed",
+      "milliseconds": 598
     },
     {
       "name": "Offline file opening keeps all screens and models available; no external runtime requests",
       "status": "passed",
-      "milliseconds": 1678
+      "milliseconds": 1274
     }
   ],
   "performance": {
     "sample": "10 photo-textured millipedes; desktop headless Edge, touch emulation, DPR 2",
-    "frames": 150,
-    "averageFps": 60.005638113648295,
-    "medianRenderMs": 1.4000000059604645,
-    "p95RenderMs": 4.5999999940395355,
+    "frames": 147,
+    "averageFps": 59.18119173084718,
+    "medianRenderMs": 1.2000000178813934,
+    "p95RenderMs": 2.4000000059604645,
     "cacheEntries": 28
   },
   "browserErrors": [],

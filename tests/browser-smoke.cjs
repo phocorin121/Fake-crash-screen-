@@ -42,13 +42,14 @@ async function test(name, run) {
   const start = async () => { await page.locator('#start').click(); await page.waitForTimeout(90); };
   const stageVisible = () => page.locator('#stage').isVisible();
 
-  await test('All 19 home cards open the matching preview and start experience', async () => {
+  await test('All 18 home cards open the matching preview and start experience', async () => {
     const ids = await page.locator('[data-id]').evaluateAll(nodes => nodes.map(n => n.dataset.id));
-    assert.equal(ids.length, 19);
+    assert.equal(ids.length, 18);
     for (const id of ids) {
       await open(id);
       assert.equal(await page.evaluate(() => selected), id);
       assert.ok(await page.locator('h1').textContent());
+      assert.ok(!(await page.locator('body').innerText()).includes('undefined'), id + ' has translated visible labels');
       await start();
       if (id === 'explore') {
         assert.ok(await page.locator('#exploreGrid').isVisible());
@@ -120,7 +121,7 @@ async function test(name, run) {
     assert.equal(await page.locator('h1').textContent(), '設定');
     await page.evaluate(() => { localStorage.prefs = '{bad'; localStorage.lang = 'unsupported'; });
     await page.reload();
-    assert.equal(await page.locator('[data-id]').count(), 19);
+    assert.equal(await page.locator('[data-id]').count(), 18);
     await page.evaluate(() => { lang = 'en'; settings = { sound: 0, vibrate: 0 }; save(); render(); });
   });
 
@@ -375,7 +376,7 @@ async function test(name, run) {
   await test('Fictional photo posts open and close; all feed themes use the packaged image atlas', async () => {
     await open('explore'); await start();
     assert.match(await page.locator('.explore-note').textContent(), /Fictional/);
-    assert.match(await page.locator('#exploreGrid .explore-photo').first().evaluate(el=>getComputedStyle(el).backgroundImage), /explore-photos.webp/);
+    assert.match(await page.locator('#exploreGrid .explore-photo image').first().getAttribute('href'), /(?:crypto-feed|explore-photos).webp/);
     await page.locator('#exploreGrid .explore-tile').first().click();
     assert.ok(await page.locator('#explorePost').isVisible());
     assert.match(await page.locator('#explorePost').textContent(), /Fictional post/);
@@ -384,11 +385,73 @@ async function test(name, run) {
     await page.locator('#exploreExit').click();
   });
 
+  await test('Reference LCD columns and dense failed-display rows render across the screen with reduced-motion stability', async () => {
+    await open('bleed'); await start();
+    const lcd=await page.evaluate(()=>{
+      const y=Math.round(H*.6)*dpr,pixels=ctx.getImageData(0,y,Math.round(W*.5)*dpr,1).data;
+      let colored=0;for(let i=0;i<pixels.length;i+=4)if(Math.max(...pixels.slice(i,i+3))-Math.min(...pixels.slice(i,i+3))>14)colored++;
+      return {colored,columns:state.lcdColumns,band:state.marks[0].w/W,raf};
+    });
+    assert.ok(lcd.colored>60);assert.ok(lcd.columns>100);assert.ok(lcd.band>.4&&lcd.band<.5);assert.equal(lcd.raf,0);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await open('glitch');await start();
+    const fault=await page.evaluate(()=>{
+      const center=ctx.getImageData(Math.round(W*.5)*dpr,Math.round(H*.5)*dpr,1,1).data;
+      const dark=ctx.getImageData(Math.round(W*.18)*dpr,Math.round(H*.5)*dpr,1,1).data;
+      return {rows:state.glitchRows,bands:state.bands.length,contrast:center[0]+center[1]+center[2]-dark[0]-dark[1]-dark[2],raf};
+    });
+    assert.ok(fault.rows>1000);assert.equal(fault.bands,5);assert.ok(fault.contrast>15);assert.equal(fault.raf,0);
+    const still=await page.evaluate(()=>canvas.toDataURL());await page.waitForTimeout(350);
+    assert.equal(await page.evaluate(()=>canvas.toDataURL()),still);
+    await page.keyboard.press('Escape');await page.emulateMedia({reducedMotion:'no-preference'});
+  });
+
+  await test('Battery caption uses the exact remaining-1-percent wording in both languages', async () => {
+    await open('battery');await start();
+    const rendered=await page.evaluate(()=>{
+      const original=ctx.fillText,words=[];
+      ctx.fillText=function(text,...args){words.push(text);return original.call(this,text,...args)};
+      try{ScreenEffects.draw('battery',ctx,state,W,H,{lang:'ja',speed:1});ScreenEffects.draw('battery',ctx,state,W,H,{lang:'en',speed:1})}
+      finally{ctx.fillText=original}
+      return words;
+    });
+    assert.ok(rendered.includes('残り1%'));assert.ok(rendered.includes('Remaining 1%'));
+    assert.ok(!rendered.some(word=>word.includes('の演出です')));
+    await page.keyboard.press('Escape');
+  });
+
+  await test('Standalone spider is merged into Medium; hair replaces eyelashes and starts at one strand', async () => {
+    await home();assert.equal(await page.locator('[data-id="spider"]').count(),0);assert.equal(await page.locator('[data-id="eyelash"]').count(),0);
+    await open('bugs');await page.locator('[data-key^="bugType"]').selectOption('spider');await start();
+    assert.ok(await page.evaluate(()=>state.entities.every(e=>e.type==='spider'&&e.group==='medium')));
+    await open('hair');assert.equal(await page.locator('[data-key="hairCount"]').inputValue(),'1');await start();
+    assert.equal(await page.evaluate(()=>state.hairs.length),1);
+    assert.ok(await page.evaluate(()=>state.hairs[0].len>100));
+    await page.touchscreen.tap(180,350);assert.equal(await page.evaluate(()=>state.hairs.length),2);
+    await page.keyboard.press('Escape');await start();assert.equal(await page.evaluate(()=>state.hairs.length),1);
+    await page.keyboard.press('Escape');await page.locator('[data-key="hairCount"]').selectOption('3');await start();
+    assert.equal(await page.evaluate(()=>state.hairs.length),3);
+    await page.keyboard.press('Escape');await page.reload();await page.locator('[data-id="hair"]').click();
+    assert.equal(await page.locator('[data-key="hairCount"]').inputValue(),'3');
+    await page.locator('[data-key="hairCount"]').selectOption('1');
+  });
+
+  await test('Crypto Explore uses sixteen distinct portrait posts in three columns', async () => {
+    await open('explore');await page.locator('[data-key="exploreTheme"]').selectOption('crypto');await start();
+    const tiles=await page.locator('#exploreGrid .explore-tile').evaluateAll(nodes=>nodes.slice(0,16).map(n=>({photo:n.dataset.photo,theme:n.dataset.theme,atlas:n.querySelector('image').getAttribute('href'),ratio:n.getBoundingClientRect().height/n.getBoundingClientRect().width})));
+    assert.equal(new Set(tiles.map(t=>t.photo)).size,16);
+    assert.ok(tiles.every(t=>t.theme==='crypto'&&t.atlas.endsWith('crypto-feed.webp')&&t.ratio>1.25&&t.ratio<1.4));
+    assert.equal(await page.locator('#exploreGrid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),3);
+    await page.locator('#exploreGrid .explore-tile').nth(9).click();
+    assert.match(await page.locator('#explorePost image').getAttribute('href'),/crypto-feed.webp/);
+    await page.locator('#closePost').click();await page.locator('#exploreExit').click();
+  });
+
   await test('Offline file opening keeps all screens and models available; no external runtime requests', async () => {
     const offline = await browser.newContext({ offline: true });
     const local = await offline.newPage();
     await local.goto(require('node:url').pathToFileURL(path.join(root, 'index.html')).href);
-    assert.equal(await local.locator('[data-id]').count(), 19);
+    assert.equal(await local.locator('[data-id]').count(), 18);
     await local.locator('[data-id="bugs"]').click(); await local.locator('#start').click();
     assert.equal(await local.evaluate(() => Arthropods.species.length), 28);
     await offline.close();
@@ -408,13 +471,13 @@ async function test(name, run) {
     await start(); await page.touchscreen.tap(195, 350); await page.waitForTimeout(120);
     await page.screenshot({ path: path.join(output, 'after-' + id + '.png'), scale: 'css' });
   }
-  for (const id of ['bleed','glitch','pixels','backlight','battery','smudge','dust','bugs-small','bugs','bugs-large','explore']) {
+  for (const id of ['bleed','glitch','hair','pixels','backlight','battery','smudge','dust','bugs-small','bugs','bugs-large','explore']) {
     await page.evaluate(() => { settings={sound:0,vibrate:0,count:5}; lang='ja'; });
     await open(id); await start(); await page.waitForTimeout(200);
-    await page.screenshot({path:path.join(output,'v3-'+id+'.png'),scale:'css'});
+    await page.screenshot({path:path.join(output,'v4-'+id+'.png'),scale:'css'});
     if(id==='explore')await page.locator('#exploreExit').click();
   }
-  await home(); await page.screenshot({path:path.join(output,'v3-home.png'),fullPage:true,scale:'css'});
+  await home(); await page.screenshot({path:path.join(output,'v4-home.png'),fullPage:true,scale:'css'});
   await page.setViewportSize({ width: 1200, height: 1420 });
   await page.evaluate(() => {
     exit(); document.body.innerHTML = '<canvas id="gallery"></canvas>';

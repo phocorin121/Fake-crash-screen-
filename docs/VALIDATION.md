@@ -1,61 +1,58 @@
-# Web v9 — size screens and display/surface fixes (2026-11-10)
+# Web v9 — reference-guided revision (2026-11-10)
 
-Work branch: `feature/arthropod-realism-v9`; Draft PR #2 targets `feature/web-prototype-v9`. Original base: `b4bf07fd2481d331635d8463d5b99840ac2972db`. This revision follows the user's explicit request to keep and improve LCD bleeding, glitch, dead pixels, Fake Explore and backlight bleed.
+Branch: `feature/arthropod-realism-v9`; Draft PR #2 targets `feature/web-prototype-v9`. Original task base: `b4bf07fd2481d331635d8463d5b99840ac2972db`.
 
-## Implemented
+## Current requested changes
 
-| Request | Result |
+| Request | Implemented result |
 | --- | --- |
-| LCD bleeding | Original generated transparent LCD-damage texture with irregular ink edges and fine colored defects. Damage is visible at start; tapping adds a new growing leak. |
-| Glitch / display fault | Displaced image bands, scan rows, a localized noise band and a stuck column. Updates are limited to 320ms epochs and composited surfaces are cached. No full-screen flashing. A screenshot background shows image displacement most clearly. |
-| Dead pixels | Visible at start with small dead-pixel clusters and colored stuck subpixels. Tap to add a cluster; stable defects no longer redraw continuously. |
-| Fake Explore | Seven original themes now use a packaged atlas of generated fictional photos. Scroll to load more posts; tap a post to open its image and caption. Fictional/AI-generated labels remain visible. |
-| Backlight bleed | Localized edge/corner glows against a dark display, visible in preview and immediately on start. |
-| Low battery | Starts at **1%**, stays there for about 6.5 seconds at normal speed, then simulates power off. Restart restores 1%; the real device battery is never read or changed. |
-| Crawling bugs | Three separate home cards/previews: **Small (12 species), Medium (12), Large (4)**. All 28 exact Japanese/English names remain available. Small creatures are enlarged to readable sizes instead of the former 1.4–7px bodies. |
-| Fingerprints | Generated ridge/grease textures replace blurry circles. Tap adds a print; swiping over prints reduces their residue and removes wiped prints. Two initial prints make the effect visible immediately. |
-| Dried water stains | **Removed at the user's explicit request.** No home card, preview or runtime renderer remains. |
-| Trapped dust | Preview and start immediately show dark particles, fine fibres and small local bubbles. Tap adds another speck; exit/start restores the initial state. |
+| Reference 1: LCD leakage | Replaced the ink-spot look with dense full-height colored columns on a black band occupying the left portion, plus pale horizontal wash on the healthier side. Tap adds damaged columns. The cached pattern is static between interactions. |
+| Reference 2: screen fault | Full-screen fine horizontal scan rows, five dark vertical bands, cyan/blue/violet variation and faint underlying content. Small displaced rows update at 650ms epochs; the high-contrast matrix stays stable. Reduced motion freezes it. |
+| Reference 3: recommendations full of crypto | Sixteen original crypto thumbnails in a tight three-column portrait grid with fictional captions/view counts. Posts still open on tap and grow on scroll, capped at 120. All seven theme choices remain. |
+| Battery caption | The Japanese rendered caption is exactly **残り1%**. English: **Remaining 1%**. Initial level remains 1%, then simulates power off after about 6.5 seconds at normal speed. |
+| Standalone spider | Removed the duplicate standalone home card. The Huntsman Spider / アシダカグモ remains in **虫が歩く・中 / Medium Crawling Bugs**. All 28 species remain available. |
+| Eyelash → hair, initially one | Replaced the old short eyelash effect with long, fine, tapered hair strokes. Default initial count is **one**; 1–10 initial strands can be selected and saved. Tap adds a strand, up to ten. |
 
-There are now **19 home cards**: the original 18 minus dried water stains, plus two additional size-specific bug cards. Other experiences, Settings, sound/vibration controls, saved preferences, language switching, delayed starts, custom backgrounds and two-second long-press return remain. Reset remains absent at the user's earlier request.
+There are now **18 home cards**: the previous 19 minus the redundant standalone spider card; eyelash was replaced by hair. Small/medium/large insect groups remain 12/12/4 species, with readable body defaults, exact bilingual names, separate selections, size-specific/all-28 mixed modes, count/speed/scale and cached mesh motion.
 
-Each insect size screen has its own species preference. Legacy `type` preferences are retained and used when appropriate for that size. Each screen offers its size-specific mixed mode and an optional all-28-species mixed mode rendered at that screen's size. Display defaults: small 16–20 CSS-pixel bodies; medium 28–42; large 56–84. The optional 75–240% scale control remains. These are visual presets for readability, not physical/taxonomic size calibration.
+Other completed fixes remain: real effect previews; fixed visible Start button; fingerprints that can be added/wiped; immediately visible and tappable trapped dust; dead-pixel clusters; dark-screen backlight bleed; local custom backgrounds; preference/language persistence; delayed starts/cancellation; and two-second long-press return. Reset and dried water stains remain removed at the user's earlier request.
 
-Real effect canvases replace emoji-only previews for the requested display/surface effects. The Start button is fixed at the bottom of the preview viewport, so long settings forms do not hide the way to try an effect. Pointer interactions and the two-second exit still work, including small finger jitter and swipe cancellation.
+The supplied photographs were used to understand the desired fault patterns and grid density. They are not runtime textures and were not copied into the repository. The social-feed reference's actual people, posts and account information were not used in the generated crypto imagery. The feed keeps its original DISCOVER/DEMO identity and fictional labels rather than copying social-app branding.
 
 ## Verification
 
-`node tools/check.cjs` and `git diff --check` passed. All **18 automated browser checks passed**, with **zero browser exceptions**, in headless Edge 157.0.4341.42 with touch emulation. Tested 390×844, 320×568, 768×1024 and 1440×900, DPR 2. See [browser-results.json](validation/browser-results.json).
+`node tools/check.cjs` and `git diff --check` passed. All **22 browser checks passed**, with **zero browser exceptions**, in Edge **157.0.4341.42** headless mode with touch emulation. Viewports: 390×844, 320×568, 768×1024, 1440×900; DPR 2. [Machine-readable results](validation/browser-results.json).
 
-The suite covers all 19 card/preview/start routes; all 28 exact bilingual species names across the three sizes; readable size bounds, size-specific and all-species mixed modes; count/scale/speed and preference persistence; Settings and malformed storage; taps, swipes, bubble dragging, fingerprint addition/wiping, dust addition/restart; two-second hold timing and jitter; five-second delayed starts/cancellation; all seven photo feed themes and post opening/closing; reduced motion and simulated hidden-tab pausing; bounded turning, planted gait, edge entry, ant separation and caches; resize state; 1%-to-off/restart; packaged image loading; background choices/custom image persistence; static redraw stopping; removed water-stain card; and offline local-file opening without external runtime requests.
+The suite verifies all 18 home/preview/start routes and visible translated labels; all 28 bilingual species across the three sizes; mixed modes and preferences; Settings and malformed storage; tap/swipe/restart; two-second hold timing/jitter; five-second delays/cancellation; seven feed themes and post dialogs; reduced motion and simulated visibility; gait/turning/entry/spacing/caches; resizing; 1%-to-off/restart; photo/custom backgrounds and persistence; glass textures/static redraw; fingerprints/dust; retired cards; and offline local-file opening.
 
-Desktop performance sample: ten large photo-textured millipedes over 2.5 seconds, 150 frames, approximately **60.0fps**, median drawing **1.4ms**, p95 **4.6ms**, 28 cached models. This short desktop measurement does not establish physical-phone performance, battery use or temperature.
+New reference-specific checks measure rendered colored LCD columns, dense failed-display rows and dark vertical bands; confirm frozen output in reduced motion; intercept actual battery text drawing to check both exact captions; confirm no standalone spider/eyelash cards while the spider works in Medium; check hair defaults, tap addition, restart and saved count; and verify sixteen distinct crypto portrait posts in exactly three columns and the matching post image.
 
-The actual in-app browser was reloaded and separately checked. The three new bug cards and removed water-stain card appeared, saved user selections remained, the dust preview started successfully and showed particles/fibres, a tap added dust, and a 2.15-second hold returned to the preview. The enlarged Small screen also started, animated and returned by long press. Its fixed Start button was visible without scrolling.
+Desktop sample: ten large photo-textured millipedes, 147 frames over approximately 2.5 seconds, **59.2fps**, median drawing **1.2ms**, p95 **2.4ms**, 28 cached models. This is not a physical-phone performance or thermal guarantee.
 
-## Current visual evidence
+The actual in-app browser was reloaded and checked separately. The updated LCD columns and one initial hair strand appeared; a 2.15-second hold returned to the preview; the theme label displayed correctly; and the new crypto grid was left open for review. Its labels clearly identify fictional, generated posts.
+
+## Current evidence
 
 | View | Capture |
 | --- | --- |
-| All 19 cards, including three bug sizes | [Home](validation/v3-home.png) |
-| Small / medium / large running effects | [Small](validation/v3-bugs-small.png), [medium](validation/v3-bugs.png), [large](validation/v3-bugs-large.png) |
-| Actual in-app Small preview with fixed Start | [In-app preview](validation/in-app-small-preview-v3.png) |
-| LCD bleeding / glitch / dead pixels | [LCD](validation/v3-bleed.png), [glitch](validation/v3-glitch.png), [pixels](validation/v3-pixels.png) |
-| Backlight / 1% battery | [Backlight](validation/v3-backlight.png), [battery](validation/v3-battery.png) |
-| Fingerprints / trapped dust | [Fingerprints](validation/v3-smudge.png), [dust](validation/v3-dust.png), [actual in-app dust](validation/in-app-dust-v3.png) |
-| Fictional photo posts | [Explore](validation/v3-explore.png) |
-| All 28 enlarged specimens, labeled with new size groups | [Gallery](validation/anatomy-gallery.png) |
+| Current 18-card home | [Home](validation/v4-home.png) |
+| Reference-1 LCD columns | [Mobile capture](validation/v4-bleed.png), [actual in-app](validation/in-app-lcd-v4.png) |
+| Reference-2 failed display | [Mobile capture](validation/v4-glitch.png) |
+| Crypto-only portrait feed | [Mobile capture](validation/v4-explore.png), [actual in-app](validation/in-app-crypto-feed-v4.png) |
+| One hair strand | [Mobile capture](validation/v4-hair.png), [actual in-app](validation/in-app-hair-v4.png) |
+| Exact battery caption | [Battery](validation/v4-battery.png) |
+| Small / medium / large creatures | [Small](validation/v4-bugs-small.png), [medium](validation/v4-bugs.png), [large](validation/v4-bugs-large.png) |
+| Fingerprints / dust / backlight / pixels | [Prints](validation/v4-smudge.png), [dust](validation/v4-dust.png), [backlight](validation/v4-backlight.png), [pixels](validation/v4-pixels.png) |
+| All 28 enlarged species | [Gallery](validation/anatomy-gallery.png) |
 
-Historical comparisons remain: [original v9 spider](validation/before-spider.png), [original v9 centipede](validation/before-centipede.png), [first PR procedural gallery](validation/before-photo-gallery.png) and [earlier preview](validation/before-photo-preview.png). The gallery enlarges specimens for inspection; running effects use the selected size/scale.
+Historical images remain for comparison: [previous ink-style LCD](validation/v3-bleed.png), [previous glitch](validation/v3-glitch.png), [previous feed](validation/v3-explore.png), [earlier procedural bug gallery](validation/before-photo-gallery.png), [original v9 spider](validation/before-spider.png), [original v9 centipede](validation/before-centipede.png). Current captures use the current implementation, not the supplied photographs.
 
-Asset paths, sources and final prompts: [provenance](../ASSET_LICENSES.md), [generation record](../assets/GENERATION_PROMPTS.md). All imagery is project-generated and packaged locally. User-selected backgrounds remain in the browser and are not uploaded or committed.
+Sources, output paths and final generation prompts: [asset provenance](../ASSET_LICENSES.md), [generation record](../assets/GENERATION_PROMPTS.md). The new crypto atlas is `assets/crypto-feed.webp`; existing themes still use `assets/explore-photos.webp`. All runtime media is packaged locally. User-selected backgrounds remain in the browser.
 
-## Remaining limitations / proposed work
+## Limitations / proposed follow-ups
 
-Photo-style generated anatomy and mesh gait are approximations. Full 3D lighting, physically exact leg contacts and continuous flight/wing physics are not implemented. Body separation is approximate with enlarged species/high counts. Feed photos are a finite original atlas reused for the fictional feed.
+These are visual approximations of the references, not actual hardware damage or device modification. Procedural faults preserve the selected canvas/photo beneath them; arbitrary DOM content cannot be captured/displaced directly. The finite fictional feed reuses its generated images and invented view counts.
 
-Glitch can displace a canvas/photo background; browser security prevents directly capturing arbitrary underlying DOM pixels for that distortion. Current-page mode still permits translucent effect overlays. The backlight and low-battery simulations intentionally show a dark display to make those effects visible.
+Generated arthropod anatomy and mesh gait remain approximate. Full 3D physics, exact leg contacts and continuous flight are not implemented. Physical audio/haptics, sustained phone battery/temperature behavior, Android/Kotlin/Compose/APK/AAB, system Back and Safari are not verified. A separate moving-water-droplet effect has not been added.
 
-Sound/vibration options and persistence are tested, but physical audio/haptics are not verified. Automated background pausing uses a simulated visibility event. No Android/Kotlin/Compose/APK/AAB, system Back, Safari or physical-device/battery/temperature validation is claimed. A separate moving-water-droplet/liquid-water-damage effect has not been added.
-
-Offline file opening requires `index.html`, `arthropods.js`, `glass.js`, `screen-effects.js` and the `assets` folder. No PWA/service-worker cache is claimed.
+Offline opening requires `index.html`, `arthropods.js`, `glass.js`, `screen-effects.js` and the `assets` folder. No service-worker/PWA cache is claimed.
