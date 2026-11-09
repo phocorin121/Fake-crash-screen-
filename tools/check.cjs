@@ -6,7 +6,7 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 for (const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
   new vm.Script(match[1], { filename: 'index.html inline script' });
 }
-for (const file of ['arthropods.js', 'tools/serve.cjs', 'tools/check.cjs', 'tests/browser-smoke.cjs']) {
+for (const file of ['arthropods.js', 'glass.js', 'tools/serve.cjs', 'tools/check.cjs', 'tests/browser-smoke.cjs']) {
   const source = fs.readFileSync(path.join(root, file), 'utf8');
   new vm.Script(source, { filename: file });
   if (source.split('\n').some(line => /[\t ]+$/.test(line))) throw Error('Trailing whitespace: ' + file);

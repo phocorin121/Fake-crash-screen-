@@ -56,12 +56,14 @@ async function test(name, run) {
         await page.locator('#exploreExit').click();
       } else {
         assert.ok(await stageVisible(), id);
+        assert.equal(await page.evaluate(() => getComputedStyle(document.body).overflow), 'hidden');
         const painted = await page.evaluate(() => ctx.getImageData(5, 150, 1, 1).data[3]);
         assert.ok(painted > 0, id + ' painted canvas');
         await page.touchscreen.tap(150, 300);
-        await page.locator('#reset').click();
+        assert.equal(await page.locator('#reset').count(), 0);
         await page.keyboard.press('Escape');
         assert.equal(await stageVisible(), false);
+        assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).overflow), 'hidden');
       }
     }
   });
@@ -113,13 +115,13 @@ async function test(name, run) {
     await page.evaluate(() => { lang = 'en'; settings = { sound: 0, vibrate: 0 }; save(); render(); });
   });
 
-  await test('Taps, fog/smudge swipes, bubble dragging, resetting and tap-to-flee work', async () => {
+  await test('Taps, fog/smudge swipes, bubble dragging, restart and tap-to-flee work', async () => {
     for (const id of ['broken', 'hole', 'bleed', 'green', 'pixels']) {
       await open(id); await start();
       const before = await page.evaluate(() => state.marks.length);
       await page.touchscreen.tap(180, 350);
       assert.ok(await page.evaluate(n => state.marks.length > n, before), id);
-      await page.locator('#reset').click();
+      await page.keyboard.press('Escape'); await start();
       assert.equal(await page.evaluate(() => state.marks.length), id === 'green' ? 2 : id === 'pixels' ? 40 : 0);
     }
     for (const id of ['fog', 'smudge', 'peel']) {
@@ -184,20 +186,21 @@ async function test(name, run) {
       await page.locator('#language').selectOption('ja');
       assert.match(await page.locator('.explore-disclaimer').textContent(), /架空/);
       await page.locator('#language').selectOption('en');
-      await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(100);
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      await page.waitForFunction(() => document.querySelectorAll('.explore-tile').length > 36, null, { timeout: 5000 });
       assert.ok(await page.locator('.explore-tile').count() > 36);
       await page.locator('#exploreExit').click();
     }
   });
 
-  await test('Reduced motion freezes creatures but preserves tap, reset and exit; hidden-tab handler pauses animation', async () => {
+  await test('Reduced motion freezes creatures but preserves tap and exit; hidden-tab handler pauses animation', async () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await open('bugs'); await start();
     const positions = await page.evaluate(() => state.entities.map(e => [e.x, e.y, e.phase]));
     await page.waitForTimeout(400);
     assert.deepEqual(await page.evaluate(() => state.entities.map(e => [e.x, e.y, e.phase])), positions);
     assert.equal(await page.evaluate(() => raf), 0);
-    await page.locator('#reset').click(); await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#reset').count(), 0); await page.keyboard.press('Escape');
     await open('broken'); await start(); await page.touchscreen.tap(150, 350);
     assert.equal(await page.evaluate(() => state.marks.length), 1);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -230,6 +233,7 @@ async function test(name, run) {
     assert.ok(report.planted); assert.ok(report.turn <= .113); assert.ok(report.entered);
     assert.ok(report.minAntDistance >= 4, JSON.stringify(report));
     assert.equal(report.uniqueModels, 28); assert.equal(report.cachedModels, 28);
+    assert.ok(await page.evaluate(() => Arthropods.isReady() && Arthropods.frameCacheSize() <= 224));
   });
 
   await test('320px phone, tablet, desktop and DPR 2 layouts preserve controls and resize state', async () => {
@@ -246,11 +250,11 @@ async function test(name, run) {
     await page.setViewportSize({ width: 390, height: 844 });
   });
 
-  await test('Battery simulation reaches zero and reset restores it', async () => {
+  await test('Battery simulation reaches zero and restarting restores it', async () => {
     await open('battery'); await start();
     await page.evaluate(() => { state.time = 16000; }); await page.waitForTimeout(60);
     assert.equal(await page.evaluate(() => state.batteryLevel), 0);
-    await page.locator('#reset').click(); await page.waitForTimeout(40);
+    await page.keyboard.press('Escape'); await start(); await page.waitForTimeout(40);
     assert.equal(await page.evaluate(() => state.batteryLevel), 12);
   });
 
@@ -266,11 +270,47 @@ async function test(name, run) {
       await new Promise(resolve => setTimeout(resolve, 2500));
       frame = original;
       const sorted = durations.slice().sort((a, b) => a - b);
-      return { sample: '10 millipedes, 80 legs each; desktop headless Edge, touch emulation, DPR 2', frames: durations.length, averageFps: 1000 * intervals.length / intervals.reduce((a, b) => a + b, 0), medianRenderMs: sorted[Math.floor(sorted.length * .5)], p95RenderMs: sorted[Math.floor(sorted.length * .95)], cacheEntries: Arthropods.cacheSize() };
+      return { sample: '10 photo-textured millipedes; desktop headless Edge, touch emulation, DPR 2', frames: durations.length, averageFps: 1000 * intervals.length / intervals.reduce((a, b) => a + b, 0), medianRenderMs: sorted[Math.floor(sorted.length * .5)], p95RenderMs: sorted[Math.floor(sorted.length * .95)], cacheEntries: Arthropods.cacheSize() };
     });
     assert.ok(performanceReport.frames > 0);
     assert.ok(performanceReport.cacheEntries <= 28);
     console.log('TIMINGS: ' + JSON.stringify(performanceReport));
+  });
+
+  await test('Photo sprites are transparent, reset button is absent, backgrounds and uploaded photos persist', async () => {
+    await open('bugs'); await start();
+    assert.equal(await page.locator('#reset').count(), 0);
+    assert.ok(await page.evaluate(() => Arthropods.isReady()));
+    await page.keyboard.press('Escape');
+    await page.locator('[data-key="background"]').selectOption('screen'); await start();
+    assert.equal(await page.evaluate(() => ctx.getImageData(5, 150, 1, 1).data[3]), 0);
+    await page.keyboard.press('Escape');
+    await page.locator('[data-key="background"]').selectOption('dark'); await start();
+    assert.deepEqual(await page.evaluate(() => Array.from(ctx.getImageData(5, 150, 1, 1).data)), [22, 24, 25, 255]);
+    await page.keyboard.press('Escape');
+    await page.locator('#background-file').setInputFiles(path.join(output, 'before-spider.png'));
+    await page.waitForFunction(() => cfg('background') === 'photo' && !!readPreference('backgroundImage', ''));
+    await start(); await page.keyboard.press('Escape'); await page.reload();
+    await page.locator('[data-id="bugs"]').click();
+    assert.equal(await page.locator('[data-key="background"]').inputValue(), 'photo');
+    await start(); await page.waitForFunction(() => backgroundImage?.complete);
+    assert.ok(await page.evaluate(() => ctx.getImageData(5, 150, 1, 1).data[3] > 0));
+    await page.keyboard.press('Escape'); await page.locator('[data-key="background"]').selectOption('light');
+  });
+
+  await test('Photographic glass previews load, taps place cracks/holes, and static effects stop redrawing', async () => {
+    for (const id of ['broken', 'hole']) {
+      await open(id);
+      assert.ok(await page.evaluate(() => Glass.isReady()));
+      assert.ok(await page.locator('#damage-specimen').isVisible());
+      await start(); await page.touchscreen.tap(180, 350); await page.waitForTimeout(100);
+      assert.equal(await page.evaluate(() => state.marks.length), 1);
+      assert.equal(await page.evaluate(() => raf), 0);
+      if (id === 'hole') assert.ok(await page.evaluate(() => {
+        const p = ctx.getImageData(180 * dpr, 350 * dpr, 1, 1).data;
+        return p[0] < 30 && p[1] < 30 && p[2] < 30 && p[3] > 240;
+      }));
+    }
   });
 
   await test('Offline file opening keeps all screens and models available; no external runtime requests', async () => {
@@ -281,7 +321,7 @@ async function test(name, run) {
     await local.locator('[data-id="bugs"]').click(); await local.locator('#start').click();
     assert.equal(await local.evaluate(() => Arthropods.species.length), 28);
     await offline.close();
-    assert.ok(requests.every(url => url.startsWith('http://127.0.0.1:4174/')));
+    assert.ok(requests.every(url => url.startsWith('http://127.0.0.1:4174/') || url.startsWith('blob:http://127.0.0.1:4174/') || url.startsWith('data:image/')));
   });
 
   // Repeatable visual evidence, with positions fixed only for screenshots.
@@ -291,16 +331,22 @@ async function test(name, run) {
     await page.evaluate(type => { exit(); settings.type = type; render(); start(); state.entities.forEach((e, i) => { e.x = 90 + i * 100; e.y = 240 + i * 140; e.a = e.target = .3; e.wait = 0; }); }, type);
     await page.waitForTimeout(350); await page.screenshot({ path: path.join(output, 'after-' + type + '.png'), scale: 'css' });
   }
+  for (const id of ['broken', 'hole']) {
+    await open(id);
+    await page.screenshot({ path: path.join(output, 'after-' + id + '-preview.png'), fullPage: true, scale: 'css' });
+    await start(); await page.touchscreen.tap(195, 350); await page.waitForTimeout(120);
+    await page.screenshot({ path: path.join(output, 'after-' + id + '.png'), scale: 'css' });
+  }
   await page.setViewportSize({ width: 1200, height: 1420 });
   await page.evaluate(() => {
     exit(); document.body.innerHTML = '<canvas id="gallery"></canvas>';
     const c = document.getElementById('gallery'); c.width = 1200; c.height = 1420;
-    const g = c.getContext('2d'); g.fillStyle = '#30374a'; g.fillRect(0, 0, 1200, 1420);
+    const g = c.getContext('2d'); g.fillStyle = '#eeeae3'; g.fillRect(0, 0, 1200, 1420);
     Arthropods.species.forEach((p, i) => {
       const x = 150 + i % 4 * 300, y = 120 + Math.floor(i / 4) * 200;
       Arthropods.draw(g, { type: p.id, x, y, a: 0, phase: 1.2, size: 1 }, 48 / p.length);
-      g.textAlign = 'center'; g.fillStyle = '#eee'; g.font = '15px system-ui'; g.fillText(p.en, x, y + 64);
-      g.fillStyle = '#b4bdce'; g.font = '12px system-ui'; g.fillText(p.ja + ' · ' + p.length + ' CSS px', x, y + 84);
+      g.textAlign = 'center'; g.fillStyle = '#27302d'; g.font = '15px system-ui'; g.fillText(p.en, x, y + 64);
+      g.fillStyle = '#606963'; g.font = '12px system-ui'; g.fillText(p.ja + ' · ' + p.length + ' CSS px', x, y + 84);
     });
   });
   await page.screenshot({ path: path.join(output, 'anatomy-gallery.png'), scale: 'css' });

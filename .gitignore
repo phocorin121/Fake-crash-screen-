@@ -1,3 +1,6 @@
 node_modules/
 test-results/
 playwright-report/
+assets/source/
+docs/validation/atlas-alpha-check.png
+docs/validation/glass-alpha-check.png

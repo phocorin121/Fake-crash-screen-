@@ -1,12 +1,14 @@
 # Asset provenance
 
-`arthropods.js` contains original procedural artwork and articulated 2D models created specifically for this repository. The body geometry, veins, cuticle grain, leg joints, bristles, markings and shadows are generated locally from code. There are no downloaded photographs, traced silhouettes, image services, embedded third-party textures or runtime asset requests.
+`assets/arthropods-photo.webp` is an original AI-generated photo-style transparent atlas, created for this repository with the built-in `image_gen` tool. It is not a photograph of collected specimens. No third-party reference images, downloaded photos, traced silhouettes or external runtime asset services were used. The final prompt and generation settings are recorded in [assets/GENERATION_PROMPTS.md](assets/GENERATION_PROMPTS.md).
 
 | Material | Source | License / status |
 | --- | --- | --- |
-| 28 arthropod models, contact shadows and detail previews | Original work in `arthropods.js` | Project-owned source; no third-party attribution requirements. The repository has no public license file, so this change does not make a new app-wide redistribution grant. |
+| Photo-style atlas covering all 28 selectors | Original built-in `image_gen` output; alpha-preserving WebP encoding | Generated specifically for this project without third-party reference inputs. The repository owner's chosen distribution terms apply; this change adds no app-wide public license. |
+| Cracked-glass and puncture atlas, `assets/glass-damage.webp` | Original built-in `image_gen` output; alpha-preserving WebP encoding | Same project-specific generation and repository distribution terms. No third-party photographs used. |
+| Mesh animation, shadows, motion and previews | Original code in `arthropods.js` | No third-party artwork or runtime libraries bundled. |
 | Existing effects, interface, emoji and fictional Explore SVGs | Inherited from `feature/web-prototype-v9`, commit `b4bf07fd2481d331635d8463d5b99840ac2972db` | Existing repository terms preserved. Emoji and system fonts are supplied by the viewer's OS, not bundled. |
-| Before / after PNGs | Browser captures of this repository's Web prototype | Generated validation evidence; no external image assets. |
+| Before / after PNGs | Browser captures of this repository's Web prototype | Project validation evidence. User-selected background images are not committed or uploaded. |
 | Playwright | Optional development dependency, not shipped to the Web client | Apache-2.0. Browser installation and its own terms are separate. |
 
-The models are designed for convincing screen-scale movement and distinguishable anatomy. They are not taxonomic reference plates or photographs. CSS-pixel body lengths are visual presets, not calibrated physical measurements.
+The photo-style textures distinguish the different body types but are not taxonomic reference plates. Generated fine anatomy is approximate. CSS-pixel body lengths are visual presets, not calibrated physical measurements. The app loads its packaged atlas locally and keeps any user-selected background image in the browser.
