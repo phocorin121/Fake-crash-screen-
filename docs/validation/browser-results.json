@@ -1,0 +1,81 @@
+{
+  "browser": "157.0.4341.42",
+  "viewport": "390×844, DPR 2; 320×568, 768×1024, 1440×900",
+  "results": [
+    {
+      "name": "All 18 home cards open the matching preview and start experience",
+      "status": "passed",
+      "milliseconds": 6536
+    },
+    {
+      "name": "All 28 selectors retain their exact English and Japanese names; mixed, count, scale and speed persist",
+      "status": "passed",
+      "milliseconds": 6059
+    },
+    {
+      "name": "Settings opens Settings; localized controls, saved preferences and malformed storage recover",
+      "status": "passed",
+      "milliseconds": 460
+    },
+    {
+      "name": "Taps, fog/smudge swipes, bubble dragging, resetting and tap-to-flee work",
+      "status": "passed",
+      "milliseconds": 3561
+    },
+    {
+      "name": "Two-second exit survives small finger jitter; ordinary taps/swipes do not exit",
+      "status": "passed",
+      "milliseconds": 7101
+    },
+    {
+      "name": "Delayed starts wait five seconds; cancelled countdowns stay cancelled; Explore honors delay and long press",
+      "status": "passed",
+      "milliseconds": 18362
+    },
+    {
+      "name": "All seven fictional Explore themes, feed growth and language changes work",
+      "status": "passed",
+      "milliseconds": 3216
+    },
+    {
+      "name": "Reduced motion freezes creatures but preserves tap, reset and exit; hidden-tab handler pauses animation",
+      "status": "passed",
+      "milliseconds": 1602
+    },
+    {
+      "name": "Gait stops with planted feet, turning is bounded, edges re-enter, ants avoid overlap and cache is bounded",
+      "status": "passed",
+      "milliseconds": 176
+    },
+    {
+      "name": "320px phone, tablet, desktop and DPR 2 layouts preserve controls and resize state",
+      "status": "passed",
+      "milliseconds": 930
+    },
+    {
+      "name": "Battery simulation reaches zero and reset restores it",
+      "status": "passed",
+      "milliseconds": 440
+    },
+    {
+      "name": "Ten millipedes render with bounded caching; desktop frame timings recorded",
+      "status": "passed",
+      "milliseconds": 2769
+    },
+    {
+      "name": "Offline file opening keeps all screens and models available; no external runtime requests",
+      "status": "passed",
+      "milliseconds": 1199
+    }
+  ],
+  "performance": {
+    "sample": "10 millipedes, 80 legs each; desktop headless Edge, touch emulation, DPR 2",
+    "frames": 150,
+    "averageFps": 59.99838930498507,
+    "medianRenderMs": 2.2999999821186066,
+    "p95RenderMs": 3.100000023841858,
+    "cacheEntries": 28
+  },
+  "browserErrors": [],
+  "note": "Desktop headless browser with touch emulation; no Android APK/AAB or physical-device validation."
+}

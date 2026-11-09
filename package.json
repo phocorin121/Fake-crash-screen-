@@ -1,0 +1,13 @@
+{
+  "name": "prank-screen-web-prototype",
+  "private": true,
+  "version": "9.1.0",
+  "scripts": {
+    "start": "node tools/serve.cjs",
+    "check": "node tools/check.cjs",
+    "test": "node tools/check.cjs && node tests/browser-smoke.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

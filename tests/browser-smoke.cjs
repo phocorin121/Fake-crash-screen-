@@ -1,0 +1,311 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const root = path.resolve(__dirname, '..');
+const output = path.join(root, 'docs', 'validation');
+const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const results = [];
+let browser, server;
+let performanceReport;
+
+async function test(name, run) {
+  const start = Date.now();
+  await run();
+  results.push({ name, status: 'passed', milliseconds: Date.now() - start });
+  console.log('PASS: ' + name);
+}
+
+(async () => {
+  fs.mkdirSync(output, { recursive: true });
+  server = spawn(process.execPath, ['tools/serve.cjs'], { cwd: root, env: { ...process.env, PORT: '4174' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  await new Promise((resolve, reject) => {
+    server.stdout.once('data', resolve); server.once('error', reject);
+    server.once('exit', code => { if (code) reject(Error('Test server failed: ' + code)); });
+  });
+  browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : fs.existsSync(edge) ? { executablePath: edge } : {}) });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  await context.addInitScript(() => {
+    let seed = 72913;
+    Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  });
+  const page = await context.newPage(), errors = [], requests = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', req => requests.push(req.url()));
+  await page.goto('http://127.0.0.1:4174');
+  await page.evaluate(() => { lang = 'en'; settings = { sound: 0, vibrate: 0 }; save(); render(); });
+  const home = async () => {
+    await page.evaluate(() => { if (selected === '__explore_live') exitExplore(); exit(); selected = null; settings.delay = 0; render(); });
+  };
+  const open = async id => { await home(); await page.locator(`[data-id="${id}"]`).click(); };
+  const start = async () => { await page.locator('#start').click(); await page.waitForTimeout(90); };
+  const stageVisible = () => page.locator('#stage').isVisible();
+
+  await test('All 18 home cards open the matching preview and start experience', async () => {
+    const ids = await page.locator('[data-id]').evaluateAll(nodes => nodes.map(n => n.dataset.id));
+    assert.equal(ids.length, 18);
+    for (const id of ids) {
+      await open(id);
+      assert.equal(await page.evaluate(() => selected), id);
+      assert.ok(await page.locator('h1').textContent());
+      await start();
+      if (id === 'explore') {
+        assert.ok(await page.locator('#exploreGrid').isVisible());
+        assert.match(await page.locator('.explore-disclaimer').textContent(), /Fictional/);
+        await page.locator('#exploreExit').click();
+      } else {
+        assert.ok(await stageVisible(), id);
+        const painted = await page.evaluate(() => ctx.getImageData(5, 150, 1, 1).data[3]);
+        assert.ok(painted > 0, id + ' painted canvas');
+        await page.touchscreen.tap(150, 300);
+        await page.locator('#reset').click();
+        await page.keyboard.press('Escape');
+        assert.equal(await stageVisible(), false);
+      }
+    }
+  });
+
+  await test('All 28 selectors retain their exact English and Japanese names; mixed, count, scale and speed persist', async () => {
+    await open('bugs');
+    const expected = require('./fixtures/species-v9.json');
+    assert.equal(expected.length, 28);
+    assert.deepEqual(await page.evaluate(() => Arthropods.species.map(({ id, ja, en }) => ({ id, ja, en }))), expected);
+    assert.equal(await page.locator('[data-key="type"] option').count(), 29);
+    for (const p of expected) {
+      assert.equal(await page.locator(`[data-key="type"] option[value="${p.id}"]`).textContent(), p.en);
+      await page.locator('[data-key="type"]').selectOption(p.id);
+      await start();
+      assert.ok(await page.evaluate(id => state.entities.every(e => e.type === id && Number.isFinite(e.x) && Number.isFinite(e.y)), p.id));
+      await page.keyboard.press('Escape');
+    }
+    await page.locator('#language').selectOption('ja');
+    for (const p of expected) assert.equal(await page.locator(`[data-key="type"] option[value="${p.id}"]`).textContent(), p.ja);
+    await page.locator('[data-key="type"]').selectOption('mixed');
+    await page.locator('[data-key="count"]').selectOption('10');
+    await page.locator('[data-key="bugScale"]').selectOption('1.6');
+    await page.locator('[data-key="speed"]').selectOption('1.7');
+    await start();
+    assert.equal(await page.evaluate(() => state.entities.length), 10);
+    assert.ok(await page.evaluate(() => state.entities.every(e => e.size === 1.6)));
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await page.locator('[data-id="bugs"]').click();
+    for (const [key, value] of Object.entries({ type: 'mixed', count: '10', bugScale: '1.6', speed: '1.7' })) assert.equal(await page.locator(`[data-key="${key}"]`).inputValue(), value);
+    assert.equal(await page.locator('#language').inputValue(), 'ja');
+    await page.locator('#language').selectOption('en');
+    await page.evaluate(() => { settings = { sound: 0, vibrate: 0 }; save(); render(); });
+  });
+
+  await test('Settings opens Settings; localized controls, saved preferences and malformed storage recover', async () => {
+    await home(); await page.locator('#settings').click();
+    assert.equal(await page.locator('h1').textContent(), 'Settings');
+    assert.equal(await page.locator('#start').count(), 0);
+    await page.locator('[data-key="sound"]').selectOption('0');
+    await page.locator('[data-key="vibrate"]').selectOption('0');
+    await page.reload(); await page.locator('#settings').click();
+    assert.equal(await page.locator('[data-key="sound"]').inputValue(), '0');
+    await page.locator('#language').selectOption('ja');
+    assert.equal(await page.locator('h1').textContent(), '設定');
+    await page.evaluate(() => { localStorage.prefs = '{bad'; localStorage.lang = 'unsupported'; });
+    await page.reload();
+    assert.equal(await page.locator('[data-id]').count(), 18);
+    await page.evaluate(() => { lang = 'en'; settings = { sound: 0, vibrate: 0 }; save(); render(); });
+  });
+
+  await test('Taps, fog/smudge swipes, bubble dragging, resetting and tap-to-flee work', async () => {
+    for (const id of ['broken', 'hole', 'bleed', 'green', 'pixels']) {
+      await open(id); await start();
+      const before = await page.evaluate(() => state.marks.length);
+      await page.touchscreen.tap(180, 350);
+      assert.ok(await page.evaluate(n => state.marks.length > n, before), id);
+      await page.locator('#reset').click();
+      assert.equal(await page.evaluate(() => state.marks.length), id === 'green' ? 2 : id === 'pixels' ? 40 : 0);
+    }
+    for (const id of ['fog', 'smudge', 'peel']) {
+      await open(id); await start();
+      await page.mouse.move(100, 300); await page.mouse.down();
+      await page.mouse.move(280, 450, { steps: 14 }); await page.mouse.up();
+      assert.ok(await page.evaluate(() => state.marks.some(m => m.x > 200 && m.y > 350)), id);
+    }
+    await open('bugs'); await start();
+    await page.evaluate(() => { state.entities[0].x = 170; state.entities[0].y = 350; });
+    await page.touchscreen.tap(150, 350);
+    assert.ok(await page.evaluate(() => state.entities[0].alarm > 0));
+  });
+
+  await test('Two-second exit survives small finger jitter; ordinary taps/swipes do not exit', async () => {
+    await open('bugs'); await start();
+    await page.touchscreen.tap(150, 350); await page.waitForTimeout(2150);
+    assert.ok(await stageVisible());
+    await page.mouse.move(80, 300); await page.mouse.down(); await page.mouse.move(240, 320, { steps: 8 });
+    await page.waitForTimeout(2150); assert.ok(await stageVisible()); await page.mouse.up();
+    await page.evaluate(() => {
+      window.exitTiming = {};
+      stage.addEventListener('pointerdown', () => {
+        exitTiming.begin = performance.now();
+        setTimeout(() => { exitTiming.visibleAt1600 = stage.style.display === 'block'; }, 1600);
+      }, { once: true });
+      const observer = new MutationObserver(() => {
+        if (stage.style.display === 'none') { exitTiming.elapsed = performance.now() - exitTiming.begin; observer.disconnect(); }
+      });
+      observer.observe(stage, { attributes: true, attributeFilter: ['style'] });
+    });
+    await page.mouse.move(170, 360); await page.mouse.down();
+    await page.waitForTimeout(400); await page.mouse.move(172, 362);
+    await page.waitForTimeout(1900); await page.mouse.up();
+    const timing = await page.evaluate(() => exitTiming);
+    assert.ok(timing.visibleAt1600, 'Must remain visible before two seconds');
+    assert.ok(timing.elapsed >= 1990 && timing.elapsed < 2800, JSON.stringify(timing));
+    assert.equal(await stageVisible(), false);
+  });
+
+  await test('Delayed starts wait five seconds; cancelled countdowns stay cancelled; Explore honors delay and long press', async () => {
+    await open('broken'); await page.locator('[data-key="delay"]').selectOption('5'); await start();
+    assert.ok(await page.locator('#countdown').isVisible());
+    await page.waitForTimeout(4200); assert.equal(await page.evaluate(() => running), false);
+    await page.waitForTimeout(900); assert.equal(await page.evaluate(() => running), true);
+    await page.keyboard.press('Escape');
+    await start(); await page.mouse.move(150, 300); await page.mouse.down();
+    await page.waitForTimeout(2100); await page.mouse.up();
+    await page.waitForTimeout(3200); assert.equal(await stageVisible(), false); assert.equal(await page.evaluate(() => running), false);
+    await open('explore'); await page.locator('[data-key="delay"]').selectOption('5'); await start();
+    assert.equal(await page.locator('#exploreGrid').count(), 0);
+    await page.waitForTimeout(5100); assert.ok(await page.locator('#exploreGrid').isVisible());
+    await page.mouse.move(170, 300); await page.mouse.down(); await page.waitForTimeout(2120); await page.mouse.up();
+    assert.equal(await page.locator('#exploreGrid').count(), 0);
+    assert.equal(await page.evaluate(() => selected), 'explore');
+  });
+
+  await test('All seven fictional Explore themes, feed growth and language changes work', async () => {
+    for (const theme of ['crypto', 'dolls', 'potato', 'hobbies', 'women', 'men', 'animals']) {
+      await open('explore'); await page.locator('[data-key="exploreTheme"]').selectOption(theme); await start();
+      assert.ok(await page.locator('.explore-tile').count() >= 36);
+      await page.locator('#language').selectOption('ja');
+      assert.match(await page.locator('.explore-disclaimer').textContent(), /架空/);
+      await page.locator('#language').selectOption('en');
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(100);
+      assert.ok(await page.locator('.explore-tile').count() > 36);
+      await page.locator('#exploreExit').click();
+    }
+  });
+
+  await test('Reduced motion freezes creatures but preserves tap, reset and exit; hidden-tab handler pauses animation', async () => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open('bugs'); await start();
+    const positions = await page.evaluate(() => state.entities.map(e => [e.x, e.y, e.phase]));
+    await page.waitForTimeout(400);
+    assert.deepEqual(await page.evaluate(() => state.entities.map(e => [e.x, e.y, e.phase])), positions);
+    assert.equal(await page.evaluate(() => raf), 0);
+    await page.locator('#reset').click(); await page.keyboard.press('Escape');
+    await open('broken'); await start(); await page.touchscreen.tap(150, 350);
+    assert.equal(await page.evaluate(() => state.marks.length), 1);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await open('bugs'); await start();
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    const time = await page.evaluate(() => state.time);
+    await page.waitForTimeout(350);
+    assert.equal(await page.evaluate(() => state.time), time);
+    assert.equal(await page.evaluate(() => raf), 0);
+    await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+    await page.waitForTimeout(90); assert.ok(await page.evaluate(t => state.time > t && state.time - t < 200, time));
+  });
+
+  await test('Gait stops with planted feet, turning is bounded, edges re-enter, ants avoid overlap and cache is bounded', async () => {
+    const report = await page.evaluate(() => {
+      const e = Arthropods.create('spider', 1, 390, 844, 0); e.pause = 100; e.decision = 100; e.velocity = 0;
+      const phase = e.phase; Arthropods.step([e], 16, 390, 844, 1);
+      const planted = phase === e.phase;
+      e.pause = 0; e.target = e.a + 2; const angle = e.a; Arthropods.step([e], 40, 390, 844, 1);
+      const turn = Math.abs(Math.atan2(Math.sin(e.a - angle), Math.cos(e.a - angle)));
+      e.x = 2000; Arthropods.step([e], 16, 390, 844, 1);
+      const entered = e.x < 500 && e.wait > 0;
+      const ants = Array.from({ length: 10 }, (_, i) => { const a = Arthropods.create('ant', 1, 390, 844, 0); a.x = 20 + i * 18; a.y = 420; a.a = a.target = 0; return a; });
+      for (let i = 0; i < 300; i++) Arthropods.step(ants, 16, 390, 844, 1, true);
+      const distances = ants.flatMap((a, i) => ants.slice(i + 1).map(b => Math.hypot(a.x - b.x, a.y - b.y)));
+      const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d');
+      const silhouettes = Arthropods.species.map(p => { g.clearRect(0, 0, 200, 200); Arthropods.draw(g, { type: p.id, x: 100, y: 100, a: 0, phase: 1, size: 1 }, 40 / p.length); return c.toDataURL(); });
+      return { planted, turn, entered, minAntDistance: Math.min(...distances), uniqueModels: new Set(silhouettes).size, cachedModels: Arthropods.cacheSize() };
+    });
+    assert.ok(report.planted); assert.ok(report.turn <= .113); assert.ok(report.entered);
+    assert.ok(report.minAntDistance >= 4, JSON.stringify(report));
+    assert.equal(report.uniqueModels, 28); assert.equal(report.cachedModels, 28);
+  });
+
+  await test('320px phone, tablet, desktop and DPR 2 layouts preserve controls and resize state', async () => {
+    for (const size of [{ width: 320, height: 568 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(size); await open('bugs');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await start();
+      assert.equal(await page.evaluate(() => canvas.width), size.width * 2);
+      const count = await page.evaluate(() => state.entities.length);
+      await page.setViewportSize({ width: size.width + 1, height: size.height });
+      assert.equal(await page.evaluate(() => state.entities.length), count);
+      await page.keyboard.press('Escape');
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
+
+  await test('Battery simulation reaches zero and reset restores it', async () => {
+    await open('battery'); await start();
+    await page.evaluate(() => { state.time = 16000; }); await page.waitForTimeout(60);
+    assert.equal(await page.evaluate(() => state.batteryLevel), 0);
+    await page.locator('#reset').click(); await page.waitForTimeout(40);
+    assert.equal(await page.evaluate(() => state.batteryLevel), 12);
+  });
+
+  await test('Ten millipedes render with bounded caching; desktop frame timings recorded', async () => {
+    await open('bugs');
+    await page.locator('[data-key="type"]').selectOption('millipede');
+    await page.locator('[data-key="count"]').selectOption('10');
+    await start();
+    performanceReport = await page.evaluate(async () => {
+      const original = frame, durations = [], intervals = [];
+      let previous = 0;
+      frame = now => { const begin = performance.now(); original(now); durations.push(performance.now() - begin); if (previous) intervals.push(now - previous); previous = now; };
+      await new Promise(resolve => setTimeout(resolve, 2500));
+      frame = original;
+      const sorted = durations.slice().sort((a, b) => a - b);
+      return { sample: '10 millipedes, 80 legs each; desktop headless Edge, touch emulation, DPR 2', frames: durations.length, averageFps: 1000 * intervals.length / intervals.reduce((a, b) => a + b, 0), medianRenderMs: sorted[Math.floor(sorted.length * .5)], p95RenderMs: sorted[Math.floor(sorted.length * .95)], cacheEntries: Arthropods.cacheSize() };
+    });
+    assert.ok(performanceReport.frames > 0);
+    assert.ok(performanceReport.cacheEntries <= 28);
+    console.log('TIMINGS: ' + JSON.stringify(performanceReport));
+  });
+
+  await test('Offline file opening keeps all screens and models available; no external runtime requests', async () => {
+    const offline = await browser.newContext({ offline: true });
+    const local = await offline.newPage();
+    await local.goto(require('node:url').pathToFileURL(path.join(root, 'index.html')).href);
+    assert.equal(await local.locator('[data-id]').count(), 18);
+    await local.locator('[data-id="bugs"]').click(); await local.locator('#start').click();
+    assert.equal(await local.evaluate(() => Arthropods.species.length), 28);
+    await offline.close();
+    assert.ok(requests.every(url => url.startsWith('http://127.0.0.1:4174/')));
+  });
+
+  // Repeatable visual evidence, with positions fixed only for screenshots.
+  await page.evaluate(() => { settings = { type: 'spider', count: 3, sound: 0, vibrate: 0 }; lang = 'ja'; });
+  await open('bugs'); await page.screenshot({ path: path.join(output, 'after-preview.png'), fullPage: true, scale: 'css' });
+  for (const type of ['spider', 'centipede']) {
+    await page.evaluate(type => { exit(); settings.type = type; render(); start(); state.entities.forEach((e, i) => { e.x = 90 + i * 100; e.y = 240 + i * 140; e.a = e.target = .3; e.wait = 0; }); }, type);
+    await page.waitForTimeout(350); await page.screenshot({ path: path.join(output, 'after-' + type + '.png'), scale: 'css' });
+  }
+  await page.setViewportSize({ width: 1200, height: 1420 });
+  await page.evaluate(() => {
+    exit(); document.body.innerHTML = '<canvas id="gallery"></canvas>';
+    const c = document.getElementById('gallery'); c.width = 1200; c.height = 1420;
+    const g = c.getContext('2d'); g.fillStyle = '#30374a'; g.fillRect(0, 0, 1200, 1420);
+    Arthropods.species.forEach((p, i) => {
+      const x = 150 + i % 4 * 300, y = 120 + Math.floor(i / 4) * 200;
+      Arthropods.draw(g, { type: p.id, x, y, a: 0, phase: 1.2, size: 1 }, 48 / p.length);
+      g.textAlign = 'center'; g.fillStyle = '#eee'; g.font = '15px system-ui'; g.fillText(p.en, x, y + 64);
+      g.fillStyle = '#b4bdce'; g.font = '12px system-ui'; g.fillText(p.ja + ' · ' + p.length + ' CSS px', x, y + 84);
+    });
+  });
+  await page.screenshot({ path: path.join(output, 'anatomy-gallery.png'), scale: 'css' });
+  assert.deepEqual(errors, [], 'Browser exceptions');
+  const report = { browser: await browser.version(), viewport: '390×844, DPR 2; 320×568, 768×1024, 1440×900', results, performance: performanceReport, browserErrors: errors, note: 'Desktop headless browser with touch emulation; no Android APK/AAB or physical-device validation.' };
+  fs.writeFileSync(path.join(output, 'browser-results.json'), JSON.stringify(report, null, 2) + '\n');
+  console.log('PASS: ' + results.length + ' browser checks, no browser exceptions');
+})().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { if (browser) await browser.close(); if (server) server.kill(); });
