@@ -262,7 +262,8 @@ async function test(name, run) {
 
   await test('Battery simulation reaches zero and restarting restores it', async () => {
     await open('battery'); await start();
-    await page.evaluate(() => { state.time = 16000; }); await page.waitForTimeout(60);
+    await page.evaluate(() => { state.time = 16000; });
+    await page.waitForFunction(() => state.batteryLevel === 0, null, { timeout: 2000 });
     assert.equal(await page.evaluate(() => state.batteryLevel), 0);
     await page.keyboard.press('Escape'); await start(); await page.waitForTimeout(40);
     assert.equal(await page.evaluate(() => state.batteryLevel), 1);
@@ -376,7 +377,7 @@ async function test(name, run) {
   await test('Fictional photo posts open and close; all feed themes use the packaged image atlas', async () => {
     await open('explore'); await start();
     assert.match(await page.locator('.explore-note').textContent(), /Fictional/);
-    assert.match(await page.locator('#exploreGrid .explore-photo image').first().getAttribute('href'), /(?:crypto-feed|explore-photos).webp/);
+    assert.match(await page.locator('#exploreGrid .explore-photo image').first().getAttribute('href'), /assets\/(?:crypto|dolls|potato|hobbies|women|men|animals)-feed\.webp/);
     await page.locator('#exploreGrid .explore-tile').first().click();
     assert.ok(await page.locator('#explorePost').isVisible());
     assert.match(await page.locator('#explorePost').textContent(), /Fictional post/);
@@ -436,15 +437,38 @@ async function test(name, run) {
     await page.locator('[data-key="hairCount"]').selectOption('1');
   });
 
-  await test('Crypto Explore uses sixteen distinct portrait posts in three columns', async () => {
-    await open('explore');await page.locator('[data-key="exploreTheme"]').selectOption('crypto');await start();
-    const tiles=await page.locator('#exploreGrid .explore-tile').evaluateAll(nodes=>nodes.slice(0,16).map(n=>({photo:n.dataset.photo,theme:n.dataset.theme,atlas:n.querySelector('image').getAttribute('href'),ratio:n.getBoundingClientRect().height/n.getBoundingClientRect().width})));
-    assert.equal(new Set(tiles.map(t=>t.photo)).size,16);
-    assert.ok(tiles.every(t=>t.theme==='crypto'&&t.atlas.endsWith('crypto-feed.webp')&&t.ratio>1.25&&t.ratio<1.4));
-    assert.equal(await page.locator('#exploreGrid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),3);
-    await page.locator('#exploreGrid .explore-tile').nth(9).click();
-    assert.match(await page.locator('#explorePost image').getAttribute('href'),/crypto-feed.webp/);
-    await page.locator('#closePost').click();await page.locator('#exploreExit').click();
+  await test('All seven Explore themes use sixteen distinct decoded portrait photos, matching captions and post images', async () => {
+    const decodedPhotos=new Set();
+    for(const theme of ['crypto','dolls','potato','hobbies','women','men','animals']){
+      await open('explore');await page.locator('[data-key="exploreTheme"]').selectOption(theme);
+      assert.ok((await page.locator('.preview .feed-mini image').first().getAttribute('href')).endsWith(theme+'-feed.webp'));
+      await start();
+      const tiles=await page.locator('#exploreGrid .explore-tile').evaluateAll(nodes=>nodes.slice(0,36).map(n=>({photo:n.dataset.photo,theme:n.dataset.theme,caption:n.dataset.caption,atlas:n.querySelector('image').getAttribute('href'),ratio:n.getBoundingClientRect().height/n.getBoundingClientRect().width})));
+      assert.equal(new Set(tiles.slice(0,16).map(t=>t.photo)).size,16);
+      assert.equal(new Set(tiles.slice(0,16).map(t=>t.caption)).size,16);
+      assert.equal(new Set(tiles.slice(16,32).map(t=>t.photo)).size,16);
+      assert.notDeepEqual(tiles.slice(0,16).map(t=>t.photo),tiles.slice(16,32).map(t=>t.photo));
+      assert.ok(tiles.every((t,i)=>t.theme===theme&&t.atlas.endsWith(theme+'-feed.webp')&&t.ratio>1.25&&t.ratio<1.4&&(!i||t.photo!==tiles[i-1].photo)));
+      assert.equal(await page.locator('#exploreGrid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),3);
+      const fingerprints=await page.evaluate(async theme=>{
+        const image=new Image();image.src='assets/'+theme+'-feed.webp';await image.decode();
+        if(Math.abs(image.naturalWidth/image.naturalHeight-.75)>.005)throw Error('Atlas is not portrait 3:4: '+theme);
+        const c=document.createElement('canvas');c.width=12;c.height=16;const g=c.getContext('2d');
+        return Array.from({length:16},(_,i)=>{g.drawImage(image,i%4*image.width/4,Math.floor(i/4)*image.height/4,image.width/4,image.height/4,0,0,12,16);return c.toDataURL()});
+      },theme);
+      assert.equal(new Set(fingerprints).size,16);
+      fingerprints.forEach(p=>decodedPhotos.add(p));
+      await page.locator('#exploreGrid .explore-tile').nth(9).click();
+      assert.ok((await page.locator('#explorePost image').getAttribute('href')).endsWith(theme+'-feed.webp'));
+      assert.equal(await page.locator('#explorePost p').textContent(),tiles[9].caption);
+      await page.locator('#closePost').click();
+      await page.locator('#language').selectOption('ja');
+      assert.equal(new Set(await page.locator('#exploreGrid .tile-copy').evaluateAll(nodes=>nodes.slice(0,16).map(n=>n.textContent))).size,16);
+      assert.ok(!(await page.locator('#exploreGrid').innerText()).includes('undefined'));
+      await page.screenshot({path:path.join(output,'v5-explore-'+theme+'.png'),scale:'css'});
+      await page.locator('#language').selectOption('en');await page.locator('#exploreExit').click();
+    }
+    assert.equal(decodedPhotos.size,112);
   });
 
   await test('Offline file opening keeps all screens and models available; no external runtime requests', async () => {
@@ -454,6 +478,10 @@ async function test(name, run) {
     assert.equal(await local.locator('[data-id]').count(), 18);
     await local.locator('[data-id="bugs"]').click(); await local.locator('#start').click();
     assert.equal(await local.evaluate(() => Arthropods.species.length), 28);
+    for(const theme of ['crypto','dolls','potato','hobbies','women','men','animals']){
+      const size=await local.evaluate(async theme=>{const image=new Image();image.src='assets/'+theme+'-feed.webp';await image.decode();return image.naturalWidth},theme);
+      assert.ok(size>=1000,theme+' opens offline');
+    }
     await offline.close();
     assert.ok(requests.every(url => url.startsWith('http://127.0.0.1:4174/') || url.startsWith('blob:http://127.0.0.1:4174/') || url.startsWith('data:image/')));
   });

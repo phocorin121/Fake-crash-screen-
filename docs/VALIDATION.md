@@ -1,4 +1,4 @@
-# Web v9 — reference-guided revision (2026-11-10)
+# Web v9 — dedicated photos for every feed theme (2026-11-10)
 
 Branch: `feature/arthropod-realism-v9`; Draft PR #2 targets `feature/web-prototype-v9`. Original task base: `b4bf07fd2481d331635d8463d5b99840ac2972db`.
 
@@ -6,6 +6,7 @@ Branch: `feature/arthropod-realism-v9`; Draft PR #2 targets `feature/web-prototy
 
 | Request | Implemented result |
 | --- | --- |
+| All recommendation themes need the same photo depth as crypto | Added sixteen distinct original photos to each of dolls, potato, hobbies, women, men and animals. Each of the seven themes now has its own portrait atlas and sixteen matching Japanese/English captions, for 112 photos total. Subsequent 16-photo cycles use a different order. Preview, feed and post dialog all use the selected theme's atlas. |
 | Reference 1: LCD leakage | Replaced the ink-spot look with dense full-height colored columns on a black band occupying the left portion, plus pale horizontal wash on the healthier side. Tap adds damaged columns. The cached pattern is static between interactions. |
 | Reference 2: screen fault | Full-screen fine horizontal scan rows, five dark vertical bands, cyan/blue/violet variation and faint underlying content. Small displaced rows update at 650ms epochs; the high-contrast matrix stays stable. Reduced motion freezes it. |
 | Reference 3: recommendations full of crypto | Sixteen original crypto thumbnails in a tight three-column portrait grid with fictional captions/view counts. Posts still open on tap and grow on scroll, capped at 120. All seven theme choices remain. |
@@ -25,16 +26,20 @@ The supplied photographs were used to understand the desired fault patterns and 
 
 The suite verifies all 18 home/preview/start routes and visible translated labels; all 28 bilingual species across the three sizes; mixed modes and preferences; Settings and malformed storage; tap/swipe/restart; two-second hold timing/jitter; five-second delays/cancellation; seven feed themes and post dialogs; reduced motion and simulated visibility; gait/turning/entry/spacing/caches; resizing; 1%-to-off/restart; photo/custom backgrounds and persistence; glass textures/static redraw; fingerprints/dust; retired cards; and offline local-file opening.
 
-New reference-specific checks measure rendered colored LCD columns, dense failed-display rows and dark vertical bands; confirm frozen output in reduced motion; intercept actual battery text drawing to check both exact captions; confirm no standalone spider/eyelash cards while the spider works in Medium; check hair defaults, tap addition, restart and saved count; and verify sixteen distinct crypto portrait posts in exactly three columns and the matching post image.
+Reference-specific checks measure rendered colored LCD columns, dense failed-display rows and dark vertical bands; confirm frozen output in reduced motion; intercept actual battery text drawing to check both exact captions; confirm no standalone spider/eyelash cards while the spider works in Medium; and check hair defaults, tap addition, restart and saved count.
 
-Desktop sample: ten large photo-textured millipedes, 147 frames over approximately 2.5 seconds, **59.2fps**, median drawing **1.2ms**, p95 **2.4ms**, 28 cached models. This is not a physical-phone performance or thermal guarantee.
+The expanded feed check covers all seven themes: sixteen unique photo indices and captions per cycle; changed ordering in the next cycle; three portrait columns; correct preview and dialog atlas/caption; both languages; successful image decoding with 3:4 source dimensions; and 112 distinct decoded image-cell fingerprints across the seven atlases. Every theme atlas also decodes from a local file while offline. The battery regression check now waits for the rendered transition rather than assuming a frame occurs within a fixed 60ms while other image work is running; product battery behavior was unchanged.
 
-The actual in-app browser was reloaded and checked separately. The updated LCD columns and one initial hair strand appeared; a 2.15-second hold returned to the preview; the theme label displayed correctly; and the new crypto grid was left open for review. Its labels clearly identify fictional, generated posts.
+Desktop sample: ten large photo-textured millipedes, 149 frames over approximately 2.5 seconds, **60.0fps**, median drawing **0.5ms**, p95 **1.3ms**, 28 cached models. This is not a physical-phone performance or thermal guarantee.
+
+The actual in-app browser was checked separately with the new code. Dolls, women and animals showed distinct new photographs; the women's denim photo opened correctly in the post dialog; and the animal grid was left open for review. Screenshots were saved from that browser. Earlier reference checks also confirmed the LCD columns, one initial hair strand, correct theme label and 2.15-second hold return. Labels continue to identify fictional, generated posts.
 
 ## Current evidence
 
 | View | Capture |
 | --- | --- |
+| All seven current feed themes | [Crypto](validation/v5-explore-crypto.png), [dolls](validation/v5-explore-dolls.png), [potatoes](validation/v5-explore-potato.png), [hobbies](validation/v5-explore-hobbies.png), [women](validation/v5-explore-women.png), [men](validation/v5-explore-men.png), [animals](validation/v5-explore-animals.png) |
+| Actual in-app browser, new themes | [Dolls](validation/in-app-dolls-v5.png), [women](validation/in-app-women-v5.png), [animals](validation/in-app-animals-v5.png) |
 | Current 18-card home | [Home](validation/v4-home.png) |
 | Reference-1 LCD columns | [Mobile capture](validation/v4-bleed.png), [actual in-app](validation/in-app-lcd-v4.png) |
 | Reference-2 failed display | [Mobile capture](validation/v4-glitch.png) |
@@ -47,7 +52,7 @@ The actual in-app browser was reloaded and checked separately. The updated LCD c
 
 Historical images remain for comparison: [previous ink-style LCD](validation/v3-bleed.png), [previous glitch](validation/v3-glitch.png), [previous feed](validation/v3-explore.png), [earlier procedural bug gallery](validation/before-photo-gallery.png), [original v9 spider](validation/before-spider.png), [original v9 centipede](validation/before-centipede.png). Current captures use the current implementation, not the supplied photographs.
 
-Sources, output paths and final generation prompts: [asset provenance](../ASSET_LICENSES.md), [generation record](../assets/GENERATION_PROMPTS.md). The new crypto atlas is `assets/crypto-feed.webp`; existing themes still use `assets/explore-photos.webp`. All runtime media is packaged locally. User-selected backgrounds remain in the browser.
+Sources, output paths and final generation prompts: [asset provenance](../ASSET_LICENSES.md), [generation record](../assets/GENERATION_PROMPTS.md), [six new theme prompts and crop record](../assets/FEED_GENERATION_PROMPTS.md). Every theme loads `assets/<theme>-feed.webp`; the old mixed atlas is no longer loaded. The six new atlases total 2,372,938 bytes and load when their theme is viewed. All runtime media is packaged locally. User-selected backgrounds remain in the browser.
 
 ## Limitations / proposed follow-ups
 
