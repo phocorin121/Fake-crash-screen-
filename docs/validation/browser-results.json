@@ -3,87 +3,102 @@
   "viewport": "390×844, DPR 2; 320×568, 768×1024, 1440×900",
   "results": [
     {
-      "name": "All 18 home cards open the matching preview and start experience",
+      "name": "All 19 home cards open the matching preview and start experience",
       "status": "passed",
-      "milliseconds": 6160
+      "milliseconds": 7905
     },
     {
-      "name": "All 28 selectors retain their exact English and Japanese names; mixed, count, scale and speed persist",
+      "name": "Three size screens contain all 28 exact bilingual species names and readable sizes; mixed and preferences persist",
       "status": "passed",
-      "milliseconds": 6590
+      "milliseconds": 7635
     },
     {
       "name": "Settings opens Settings; localized controls, saved preferences and malformed storage recover",
       "status": "passed",
-      "milliseconds": 748
+      "milliseconds": 1483
     },
     {
       "name": "Taps, fog/smudge swipes, bubble dragging, restart and tap-to-flee work",
       "status": "passed",
-      "milliseconds": 4635
+      "milliseconds": 3781
     },
     {
       "name": "Two-second exit survives small finger jitter; ordinary taps/swipes do not exit",
       "status": "passed",
-      "milliseconds": 7117
+      "milliseconds": 7297
     },
     {
       "name": "Delayed starts wait five seconds; cancelled countdowns stay cancelled; Explore honors delay and long press",
       "status": "passed",
-      "milliseconds": 18457
+      "milliseconds": 18407
     },
     {
       "name": "All seven fictional Explore themes, feed growth and language changes work",
       "status": "passed",
-      "milliseconds": 2932
+      "milliseconds": 2848
     },
     {
       "name": "Reduced motion freezes creatures but preserves tap and exit; hidden-tab handler pauses animation",
       "status": "passed",
-      "milliseconds": 1616
+      "milliseconds": 1597
     },
     {
       "name": "Gait stops with planted feet, turning is bounded, edges re-enter, ants avoid overlap and cache is bounded",
       "status": "passed",
-      "milliseconds": 305
+      "milliseconds": 350
     },
     {
       "name": "320px phone, tablet, desktop and DPR 2 layouts preserve controls and resize state",
       "status": "passed",
-      "milliseconds": 969
+      "milliseconds": 996
     },
     {
       "name": "Battery simulation reaches zero and restarting restores it",
       "status": "passed",
-      "milliseconds": 537
+      "milliseconds": 602
     },
     {
       "name": "Ten millipedes render with bounded caching; desktop frame timings recorded",
       "status": "passed",
-      "milliseconds": 2812
+      "milliseconds": 2827
     },
     {
       "name": "Photo sprites are transparent, reset button is absent, backgrounds and uploaded photos persist",
       "status": "passed",
-      "milliseconds": 1630
+      "milliseconds": 1987
     },
     {
       "name": "Photographic glass previews load, taps place cracks/holes, and static effects stop redrawing",
       "status": "passed",
-      "milliseconds": 835
+      "milliseconds": 803
+    },
+    {
+      "name": "Requested display effects have real previews and visible initial state; battery starts at 1%; dry-water stains are removed",
+      "status": "passed",
+      "milliseconds": 2399
+    },
+    {
+      "name": "Fingerprint ridges can be added and wiped; protector dust is visible, tappable, and restartable",
+      "status": "passed",
+      "milliseconds": 1318
+    },
+    {
+      "name": "Fictional photo posts open and close; all feed themes use the packaged image atlas",
+      "status": "passed",
+      "milliseconds": 403
     },
     {
       "name": "Offline file opening keeps all screens and models available; no external runtime requests",
       "status": "passed",
-      "milliseconds": 1477
+      "milliseconds": 1678
     }
   ],
   "performance": {
     "sample": "10 photo-textured millipedes; desktop headless Edge, touch emulation, DPR 2",
-    "frames": 141,
-    "averageFps": 56.506296415886375,
-    "medianRenderMs": 0.6000000238418579,
-    "p95RenderMs": 1.5,
+    "frames": 150,
+    "averageFps": 60.005638113648295,
+    "medianRenderMs": 1.4000000059604645,
+    "p95RenderMs": 4.5999999940395355,
     "cacheEntries": 28
   },
   "browserErrors": [],

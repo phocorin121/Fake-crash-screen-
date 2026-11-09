@@ -35,3 +35,52 @@ Left cell: an exceptionally realistic macro-photographic overlay of cracked smar
 Right cell: a photoreal close-up of a small puncture through smartphone display glass, centered in its cell. An irregular roughly oval black void only about 25% of cell diameter, surrounded by sharp tiny layered glass shards, chipped dark glass edges, subtle silvery specular surfaces and very faint rainbow refraction on a few sharp edges. Some fine nonuniform branching hairline cracks radiate away up to 85% of this cell. Not a cartoon bullet hole, not a star, not a smooth gradient or regular polygon, no metal or plaster, no soot. No floating shards. Black empty void within the hole is opaque; intact glass outside the hole is actual transparency.
 Style: authentic damaged glass photographed under diffuse daylight, tactile microfractures and restrained reflections, realistic imperfections. Avoid illustration, vector drawing, CGI, neon colors, lens flare, heavy blur, repeated patterns or fake 3D bevels. All damage is flat to the image plane for compositing on arbitrary screen contents. Preserve transparent background.
 ```
+
+## 2026-11-10 display and surface revision
+
+All three assets below were created using the built-in `image_gen` tool. No third-party image references or real users' photos/fingerprints were provided. The depicted adults, fingerprints and posts are generated and fictional. The selected sources are preserved locally under `assets/source/` and excluded from Git; the WebP outputs are packaged with the app. Explore encoding: quality 88, effort 6. Fingerprint encoding: quality 88, alphaQuality 85, effort 6. LCD encoding: quality 90, alphaQuality 85, effort 6.
+
+### Fictional Explore photo atlas
+
+Output: `assets/explore-photos.webp`. Local source: `assets/source/explore-photos.png`, generated as `exec-984151f4-d230-47bc-a0ba-70be37ed8d96.png`. Dimensions: 1254 × 1254, 4 × 4 opaque photo cells. `transparent_background: false`.
+
+Final prompt:
+
+```text
+Use case: photorealistic-natural.
+Asset type: ONE original fictional social-discovery feed photo texture atlas, exactly 4 columns by 4 rows, sixteen equal square photographs with edge-to-edge content and no gutters, no borders, no captions, NO TEXT, no watermarks, no logos. Prefer 2048x2048 square. This atlas will be sliced into separate fictional social-post thumbnails in a Web prototype.
+Style: natural candid editorial/lifestyle photography, believable real materials, varied camera angles, natural imperfect lighting and shadows, subtle color grading. Not cartoons, emoji, icons, vectors or CGI. No identifiable real people or actual social accounts. All adults depicted are fictional and clearly over 25. Clothing is normal modest everyday fashion.
+Exact order, left to right then top to bottom:
+Row 1 cell 1: close-up of generic unbranded gold crypto-style tokens and a laptop with an abstract unlettered financial line chart; cell 2: a moody realistic desk setup with abstract chart shapes glowing on a generic monitor, no readable text or brands; cell 3: a collector's shelf of vintage porcelain dolls with real fabric dresses in a warm room; cell 4: macro of a small handmade cloth doll on a workbench with sewing supplies.
+Row 2 cell 1: freshly dug potatoes with real dirt in a garden basket; cell 2: rustic roasted potatoes with herbs on a ceramic plate; cell 3: an elaborate tiny model railroad landscape being photographed on a hobby table, no hands needed; cell 4: carefully arranged unusual colorful polished rocks and miniature ceramic pots in a hobby collection.
+Row 3 cell 1: editorial portrait of a fictional adult woman over 25 in a beige coat walking on an ordinary city street; cell 2: different fictional adult woman over 25 wearing a knit sweater in a daylit studio; cell 3: fictional adult man over 25 in an unbranded dark jacket on a city street; cell 4: a different fictional adult man over 25 in a casual linen shirt sitting near a bright window.
+Row 4 cell 1: an orange cat stretched awkwardly across a sofa looking sleepy; cell 2: a golden retriever with a slightly muddy nose looking at the camera outdoors; cell 3: a small duck making an amusing pose in a green garden; cell 4: a curious tabby cat peeking out of a cardboard box.
+Ensure exact straight 4x4 grid geometry so every photograph fills precisely its own square cell. No contact sheet markings, frames or text anywhere. Full color, opaque background.
+```
+
+### Oily fingerprint atlas
+
+Output: `assets/fingerprints.webp`. Local source: `assets/source/fingerprints.png`, generated as `exec-2e28e5b0-6368-40c2-badf-8dc906a10f24.png`. Dimensions: 1774 × 887, two transparent cells. `transparent_background: true`.
+
+Final prompt:
+
+```text
+Use case: photorealistic-natural.
+Asset type: ONE transparent oily-fingerprint texture atlas for a phone-glass effect, two equal square cells side by side, 2 columns and 1 row, prefer 1536x768. Actual transparent alpha, no backdrop, no opaque glass pane, no hands, no devices, no borders, no text, no grid lines.
+Left cell: one realistic greasy adult fingertip contact print centered vertically, softly oval, about 45% cell width and 75% cell height. Authentic very fine curving fingerprint ridges making an irregular loop/whorl, partial and broken ridge contact, slight oily smearing along one edge, natural pressure variation and tiny gaps. Extremely fine subtle charcoal-gray and off-white ridge highlights, semi-transparent sebum residue on otherwise invisible clear glass. This is a realistic ordinary phone fingerprint under angled light, NOT black forensic ink, NOT a line-art symbol, NOT a clean uniformly drawn oval, NOT embossed 3D. Keep empty untouched areas fully transparent. The fingerprint pattern is entirely fictional and generated.
+Right cell: another independent partial fingertip print tilted about 20 degrees, roughly 45% cell width and 75% cell height, thinner intermittent ridges, a lightly dragged oily translucent streak extending down one side, with believable minute greasy contact texture. Low contrast gray residue and tiny pale reflections, not a dense gray blob or opaque patch.
+Lighting: subtle diffuse reflections, no strong cast shadows, no gray or colored background haze. All untouched glass remains actual transparency. Both complete prints contained within their cells with generous empty margins. High natural macro-photography detail, crisp hairline ridges, visible against both light and dark content when composited. Do not add dirt particles, water droplets or any labels.
+```
+
+### LCD leakage texture
+
+Output: `assets/lcd-damage.webp`. Local source: `assets/source/lcd-damage.png`, generated as `exec-81134073-4a5b-4453-ac2c-bcb36c049243.png`. Dimensions: 1254 × 1254, RGBA. `transparent_background: true`.
+
+Final prompt:
+
+```text
+Use case: photorealistic-natural.
+Asset type: ONE transparent texture of actual-looking damaged LCD ink leakage for compositing over arbitrary phone screen contents, square 1024x1024. True transparent alpha; no phone, background, glass pane, lettering, logos, borders or objects.
+A flat front-on natural macro photograph of internal liquid-crystal pressure damage: a completely opaque near-black asymmetrical ink-like pool around the lower-right quadrant of the central area, surrounded by several merging irregular satellite lobes and a tapering ink tendril. Extremely irregular natural coastline-like edges with tiny pixel-scale jaggedness, NOT a symmetric star, flower, circle, sticker, polygon or oil drop. Main black region occupies roughly 45% of image width. Very narrow and uneven purple/magenta/cyan liquid-crystal fringes visible only along parts of the edge, mostly less than 2% of image width, never a thick uniform outline. Within the pool it is nearly black, flat and light-absorbing, NOT glossy 3D fluid. A few tiny near-black satellite dots. Immediately beside the damaged edge there are thin broken colored subpixel columns and subtle short horizontal pixel bands, confined mostly near the damage; a few extremely fine magenta/blue vertical hairlines trail a little upwards and downwards.
+All healthy undamaged screen areas are completely transparent. Damage itself should look like real physically injured LCD pixels and ink bleed beneath clear cover glass. No cast shadow, no clear-gray haze, no reflections of a camera or room, no drawn outlines, no gradient black disk, no vector illustration, no dramatic neon, no sparks. Refined subtle realistic dark damage with crisp microstructure.
+```

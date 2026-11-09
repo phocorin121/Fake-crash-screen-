@@ -42,9 +42,9 @@ async function test(name, run) {
   const start = async () => { await page.locator('#start').click(); await page.waitForTimeout(90); };
   const stageVisible = () => page.locator('#stage').isVisible();
 
-  await test('All 18 home cards open the matching preview and start experience', async () => {
+  await test('All 19 home cards open the matching preview and start experience', async () => {
     const ids = await page.locator('[data-id]').evaluateAll(nodes => nodes.map(n => n.dataset.id));
-    assert.equal(ids.length, 18);
+    assert.equal(ids.length, 19);
     for (const id of ids) {
       await open(id);
       assert.equal(await page.evaluate(() => selected), id);
@@ -68,35 +68,44 @@ async function test(name, run) {
     }
   });
 
-  await test('All 28 selectors retain their exact English and Japanese names; mixed, count, scale and speed persist', async () => {
-    await open('bugs');
-    const expected = require('./fixtures/species-v9.json');
-    assert.equal(expected.length, 28);
+  await test('Three size screens contain all 28 exact bilingual species names and readable sizes; mixed and preferences persist', async () => {
+    const expected = require('./fixtures/species-v9.json'), visited = [];
     assert.deepEqual(await page.evaluate(() => Arthropods.species.map(({ id, ja, en }) => ({ id, ja, en }))), expected);
-    assert.equal(await page.locator('[data-key="type"] option').count(), 29);
-    for (const p of expected) {
-      assert.equal(await page.locator(`[data-key="type"] option[value="${p.id}"]`).textContent(), p.en);
-      await page.locator('[data-key="type"]').selectOption(p.id);
+    for (const [group, card, lo, hi] of [['small','bugs-small',16,20],['medium','bugs',28,42],['large','bugs-large',56,84]]) {
+      await open(card);
+      const catalogue = await page.evaluate(group => Arthropods.species.filter(p => p.group === group).map(({ id, en, ja }) => ({ id, en, ja })), group);
+      assert.ok(catalogue.length > 0);
+      assert.equal(await page.locator('[data-key^="bugType"] option').count(), catalogue.length + 2);
+      for (const p of catalogue) {
+        visited.push(p.id);
+        assert.equal(await page.locator('[data-key^="bugType"] option[value="' + p.id + '"]').textContent(), p.en);
+        await page.locator('[data-key^="bugType"]').selectOption(p.id);
+        await start();
+        assert.ok(await page.evaluate(({ id, group, lo, hi }) => state.entities.every(e => e.type === id && e.group === group && Arthropods.displayLength(e.type, e.group) >= lo && Arthropods.displayLength(e.type, e.group) <= hi && Number.isFinite(e.x) && Number.isFinite(e.y)), { id:p.id,group,lo,hi }));
+        await page.keyboard.press('Escape');
+      }
+      await page.locator('#language').selectOption('ja');
+      for (const p of catalogue) assert.equal(await page.locator('[data-key^="bugType"] option[value="' + p.id + '"]').textContent(), p.ja);
+      await page.locator('#language').selectOption('en');
+      await page.locator('[data-key^="bugType"]').selectOption('mixed');
       await start();
-      assert.ok(await page.evaluate(id => state.entities.every(e => e.type === id && Number.isFinite(e.x) && Number.isFinite(e.y)), p.id));
+      assert.ok(await page.evaluate(group => state.entities.every(e => Arthropods.byId[e.type].group === group), group));
       await page.keyboard.press('Escape');
     }
-    await page.locator('#language').selectOption('ja');
-    for (const p of expected) assert.equal(await page.locator(`[data-key="type"] option[value="${p.id}"]`).textContent(), p.ja);
-    await page.locator('[data-key="type"]').selectOption('mixed');
+    assert.equal(new Set(visited).size, 28);
+    await open('bugs');
+    await page.locator('[data-key^="bugType"]').selectOption('mixedAll');
     await page.locator('[data-key="count"]').selectOption('10');
     await page.locator('[data-key="bugScale"]').selectOption('1.6');
     await page.locator('[data-key="speed"]').selectOption('1.7');
+    await page.locator('#language').selectOption('ja');
     await start();
     assert.equal(await page.evaluate(() => state.entities.length), 10);
     assert.ok(await page.evaluate(() => state.entities.every(e => e.size === 1.6)));
-    await page.keyboard.press('Escape');
-    await page.reload();
-    await page.locator('[data-id="bugs"]').click();
-    for (const [key, value] of Object.entries({ type: 'mixed', count: '10', bugScale: '1.6', speed: '1.7' })) assert.equal(await page.locator(`[data-key="${key}"]`).inputValue(), value);
+    await page.keyboard.press('Escape'); await page.reload(); await page.locator('[data-id="bugs"]').click();
+    for (const [key, value] of Object.entries({ bugTypeMedium:'mixedAll', count:'10', bugScale:'1.6', speed:'1.7' })) assert.equal(await page.locator('[data-key="' + key + '"]').inputValue(), value);
     assert.equal(await page.locator('#language').inputValue(), 'ja');
-    await page.locator('#language').selectOption('en');
-    await page.evaluate(() => { settings = { sound: 0, vibrate: 0 }; save(); render(); });
+    await page.evaluate(() => { lang='en'; settings={sound:0,vibrate:0}; save(); render(); });
   });
 
   await test('Settings opens Settings; localized controls, saved preferences and malformed storage recover', async () => {
@@ -111,7 +120,7 @@ async function test(name, run) {
     assert.equal(await page.locator('h1').textContent(), '設定');
     await page.evaluate(() => { localStorage.prefs = '{bad'; localStorage.lang = 'unsupported'; });
     await page.reload();
-    assert.equal(await page.locator('[data-id]').count(), 18);
+    assert.equal(await page.locator('[data-id]').count(), 19);
     await page.evaluate(() => { lang = 'en'; settings = { sound: 0, vibrate: 0 }; save(); render(); });
   });
 
@@ -122,9 +131,9 @@ async function test(name, run) {
       await page.touchscreen.tap(180, 350);
       assert.ok(await page.evaluate(n => state.marks.length > n, before), id);
       await page.keyboard.press('Escape'); await start();
-      assert.equal(await page.evaluate(() => state.marks.length), id === 'green' ? 2 : id === 'pixels' ? 40 : 0);
+      assert.equal(await page.evaluate(() => state.marks.length), id === 'green' ? 2 : id === 'pixels' ? 25 : id === 'bleed' ? 1 : 0);
     }
-    for (const id of ['fog', 'smudge', 'peel']) {
+    for (const id of ['fog', 'peel']) {
       await open(id); await start();
       await page.mouse.move(100, 300); await page.mouse.down();
       await page.mouse.move(280, 450, { steps: 14 }); await page.mouse.up();
@@ -255,12 +264,12 @@ async function test(name, run) {
     await page.evaluate(() => { state.time = 16000; }); await page.waitForTimeout(60);
     assert.equal(await page.evaluate(() => state.batteryLevel), 0);
     await page.keyboard.press('Escape'); await start(); await page.waitForTimeout(40);
-    assert.equal(await page.evaluate(() => state.batteryLevel), 12);
+    assert.equal(await page.evaluate(() => state.batteryLevel), 1);
   });
 
   await test('Ten millipedes render with bounded caching; desktop frame timings recorded', async () => {
-    await open('bugs');
-    await page.locator('[data-key="type"]').selectOption('millipede');
+    await open('bugs-large');
+    await page.locator('[data-key^="bugType"]').selectOption('millipede');
     await page.locator('[data-key="count"]').selectOption('10');
     await start();
     performanceReport = await page.evaluate(async () => {
@@ -283,9 +292,11 @@ async function test(name, run) {
     assert.ok(await page.evaluate(() => Arthropods.isReady()));
     await page.keyboard.press('Escape');
     await page.locator('[data-key="background"]').selectOption('screen'); await start();
+    await page.evaluate(() => { state.entities=[]; backdrop(); });
     assert.equal(await page.evaluate(() => ctx.getImageData(5, 150, 1, 1).data[3]), 0);
     await page.keyboard.press('Escape');
     await page.locator('[data-key="background"]').selectOption('dark'); await start();
+    await page.evaluate(() => { state.entities=[]; backdrop(); });
     assert.deepEqual(await page.evaluate(() => Array.from(ctx.getImageData(5, 150, 1, 1).data)), [22, 24, 25, 255]);
     await page.keyboard.press('Escape');
     await page.locator('#background-file').setInputFiles(path.join(output, 'before-spider.png'));
@@ -313,11 +324,71 @@ async function test(name, run) {
     }
   });
 
+  await test('Requested display effects have real previews and visible initial state; battery starts at 1%; dry-water stains are removed', async () => {
+    await home();
+    assert.equal(await page.locator('[data-id="waterstain"]').count(), 0);
+    for (const id of ['bleed','glitch','pixels','backlight','smudge','dust','battery']) {
+      await open(id);
+      assert.ok(await page.locator('#screen-specimen').isVisible());
+      const button = await page.locator('#start').boundingBox();
+      assert.ok(button.y >= 0 && button.y + button.height <= 844, id + ' launch button is immediately available');
+      await start();
+      if (id === 'bleed') {
+        assert.ok(await page.evaluate(() => ScreenEffects.isReady('bleed') && state.marks.length === 1));
+        const before = await page.evaluate(() => canvas.toDataURL()); await page.touchscreen.tap(130,300); await page.waitForTimeout(90);
+        assert.notEqual(await page.evaluate(() => canvas.toDataURL()), before);
+      }
+      if (id === 'glitch') assert.ok(await page.evaluate(() => !!state.glitchSurface && state.bands.length === 5));
+      if (id === 'pixels') {
+        assert.equal(await page.evaluate(() => state.marks.length), 25);
+        assert.equal(await page.evaluate(() => raf), 0);
+      }
+      if (id === 'backlight') {
+        const contrast = await page.evaluate(() => {
+          const edge=ctx.getImageData(2*dpr,Math.round(H*.19)*dpr,1,1).data;
+          const center=ctx.getImageData(Math.round(W*.5)*dpr,Math.round(H*.5)*dpr,1,1).data;
+          return edge[0]-center[0];
+        });
+        assert.ok(contrast > 10);
+      }
+      if (id === 'battery') assert.equal(await page.evaluate(() => state.batteryLevel), 1);
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  await test('Fingerprint ridges can be added and wiped; protector dust is visible, tappable, and restartable', async () => {
+    await open('smudge'); await start();
+    assert.ok(await page.evaluate(() => ScreenEffects.isReady('smudge') && state.marks.length === 2));
+    await page.touchscreen.tap(180,350);
+    const alpha = await page.evaluate(() => state.marks.reduce((sum,m)=>sum+m.alpha,0));
+    await page.mouse.move(90,350); await page.mouse.down(); await page.mouse.move(290,350,{steps:20}); await page.mouse.up();
+    assert.ok(await page.evaluate(before => state.wipeCount > 0 && state.marks.reduce((sum,m)=>sum+m.alpha,0) < before,alpha));
+    await open('dust'); await start();
+    assert.equal(await page.evaluate(() => state.marks.length),20);
+    const before = await page.evaluate(() => canvas.toDataURL());
+    await page.touchscreen.tap(180,350); await page.waitForTimeout(70);
+    assert.equal(await page.evaluate(() => state.marks.length),21);
+    assert.notEqual(await page.evaluate(() => canvas.toDataURL()),before);
+    await page.keyboard.press('Escape'); await start(); assert.equal(await page.evaluate(() => state.marks.length),20);
+  });
+
+  await test('Fictional photo posts open and close; all feed themes use the packaged image atlas', async () => {
+    await open('explore'); await start();
+    assert.match(await page.locator('.explore-note').textContent(), /Fictional/);
+    assert.match(await page.locator('#exploreGrid .explore-photo').first().evaluate(el=>getComputedStyle(el).backgroundImage), /explore-photos.webp/);
+    await page.locator('#exploreGrid .explore-tile').first().click();
+    assert.ok(await page.locator('#explorePost').isVisible());
+    assert.match(await page.locator('#explorePost').textContent(), /Fictional post/);
+    await page.locator('#closePost').click();
+    assert.equal(await page.locator('#explorePost').isVisible(),false);
+    await page.locator('#exploreExit').click();
+  });
+
   await test('Offline file opening keeps all screens and models available; no external runtime requests', async () => {
     const offline = await browser.newContext({ offline: true });
     const local = await offline.newPage();
     await local.goto(require('node:url').pathToFileURL(path.join(root, 'index.html')).href);
-    assert.equal(await local.locator('[data-id]').count(), 18);
+    assert.equal(await local.locator('[data-id]').count(), 19);
     await local.locator('[data-id="bugs"]').click(); await local.locator('#start').click();
     assert.equal(await local.evaluate(() => Arthropods.species.length), 28);
     await offline.close();
@@ -337,6 +408,13 @@ async function test(name, run) {
     await start(); await page.touchscreen.tap(195, 350); await page.waitForTimeout(120);
     await page.screenshot({ path: path.join(output, 'after-' + id + '.png'), scale: 'css' });
   }
+  for (const id of ['bleed','glitch','pixels','backlight','battery','smudge','dust','bugs-small','bugs','bugs-large','explore']) {
+    await page.evaluate(() => { settings={sound:0,vibrate:0,count:5}; lang='ja'; });
+    await open(id); await start(); await page.waitForTimeout(200);
+    await page.screenshot({path:path.join(output,'v3-'+id+'.png'),scale:'css'});
+    if(id==='explore')await page.locator('#exploreExit').click();
+  }
+  await home(); await page.screenshot({path:path.join(output,'v3-home.png'),fullPage:true,scale:'css'});
   await page.setViewportSize({ width: 1200, height: 1420 });
   await page.evaluate(() => {
     exit(); document.body.innerHTML = '<canvas id="gallery"></canvas>';
@@ -344,9 +422,9 @@ async function test(name, run) {
     const g = c.getContext('2d'); g.fillStyle = '#eeeae3'; g.fillRect(0, 0, 1200, 1420);
     Arthropods.species.forEach((p, i) => {
       const x = 150 + i % 4 * 300, y = 120 + Math.floor(i / 4) * 200;
-      Arthropods.draw(g, { type: p.id, x, y, a: 0, phase: 1.2, size: 1 }, 48 / p.length);
+      Arthropods.draw(g, { type: p.id, x, y, a: 0, phase: 1.2, size: 1, group:p.group }, 48 / Arthropods.displayLength(p.id,p.group));
       g.textAlign = 'center'; g.fillStyle = '#27302d'; g.font = '15px system-ui'; g.fillText(p.en, x, y + 64);
-      g.fillStyle = '#606963'; g.font = '12px system-ui'; g.fillText(p.ja + ' · ' + p.length + ' CSS px', x, y + 84);
+      g.fillStyle = '#606963'; g.font = '12px system-ui'; g.fillText(p.ja + ' · ' + p.group + ' · ' + Math.round(Arthropods.displayLength(p.id,p.group)) + ' CSS px', x, y + 84);
     });
   });
   await page.screenshot({ path: path.join(output, 'anatomy-gallery.png'), scale: 'css' });

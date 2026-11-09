@@ -6,8 +6,12 @@
 | --- | --- | --- |
 | Photo-style atlas covering all 28 selectors | Original built-in `image_gen` output; alpha-preserving WebP encoding | Generated specifically for this project without third-party reference inputs. The repository owner's chosen distribution terms apply; this change adds no app-wide public license. |
 | Cracked-glass and puncture atlas, `assets/glass-damage.webp` | Original built-in `image_gen` output; alpha-preserving WebP encoding | Same project-specific generation and repository distribution terms. No third-party photographs used. |
+| LCD leakage, `assets/lcd-damage.webp` | Original built-in `image_gen` output; transparent WebP encoding | Generated specifically for this display simulation, without reference photographs. Same repository distribution terms. |
+| Fingerprint atlas, `assets/fingerprints.webp` | Original built-in `image_gen` output; transparent WebP encoding | Entirely generated fictional ridge patterns; no real person's fingerprint or biometric input was provided. Same repository distribution terms. |
+| Fictional feed photos, `assets/explore-photos.webp` | Original built-in `image_gen` output; 4 × 4 WebP atlas | Fictional posts, people and scenes; no real users' profiles/history or downloaded photo inputs. Same repository distribution terms. |
 | Mesh animation, shadows, motion and previews | Original code in `arthropods.js` | No third-party artwork or runtime libraries bundled. |
-| Existing effects, interface, emoji and fictional Explore SVGs | Inherited from `feature/web-prototype-v9`, commit `b4bf07fd2481d331635d8463d5b99840ac2972db` | Existing repository terms preserved. Emoji and system fonts are supplied by the viewer's OS, not bundled. |
+| Display/surface simulations and previews | Original project code in `screen-effects.js` | No third-party runtime artwork libraries bundled. |
+| Existing interface, remaining effects and emoji | Inherited from `feature/web-prototype-v9`, commit `b4bf07fd2481d331635d8463d5b99840ac2972db` | Existing repository terms preserved. Emoji and system fonts are supplied by the viewer's OS, not bundled. |
 | Before / after PNGs | Browser captures of this repository's Web prototype | Project validation evidence. User-selected background images are not committed or uploaded. |
 | Playwright | Optional development dependency, not shipped to the Web client | Apache-2.0. Browser installation and its own terms are separate. |
 

@@ -34,6 +34,16 @@
     ['carpetbeetle', 'Varied Carpet Beetle', 'ヒメマルカツオブシムシ', 3, 3, '#66513b', 6]
   ].map(([id, en, ja, length, pairs, color, speed]) => ({ id, en, ja, length, pairs, color, speed }));
   const byId = Object.fromEntries(species.map(s => [s.id, s]));
+  const groups = ['small', 'medium', 'large'];
+  species.forEach(p => { p.group = p.length <= 7 ? 'small' : p.length <= 30 ? 'medium' : 'large'; });
+  function displayLength(type, group) {
+    const length = (byId[type] || byId.roach).length;
+    if (group === 'small') return Math.max(16, Math.min(20, length * 2.4));
+    if (group === 'medium') return Math.max(28, Math.min(42, length * 1.4));
+    if (group === 'large') return Math.max(56, Math.min(84, length * 1.2));
+    return length;
+  }
+  const lengthOf = e => displayLength(e.type, e.group);
   const cache = new Map();
   const random = (a, b) => a + Math.random() * (b - a);
   const angleDelta = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -115,7 +125,7 @@
   function draw(c, e, magnify = 1) {
     const p = byId[e.type] || byId.roach, art = getArt(p);
     if (!art) return;
-    const extent = p.length / p.bodyFraction * e.size * magnify;
+    const extent = lengthOf(e) / p.bodyFraction * e.size * magnify;
     const frame = ((Math.floor(e.phase / TAU * 8) % 8) + 8) % 8;
     c.save(); c.translate(e.x, e.y); c.rotate(e.a + Math.PI / 2);
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
@@ -125,7 +135,7 @@
   }
 
   function enter(e, W, H, initial) {
-    const p = byId[e.type], margin = Math.max(8, p.length * e.size * .7);
+    const margin = Math.max(8, lengthOf(e) * e.size * .7);
     const edge = Math.floor(random(0, 4));
     e.x = edge === 0 ? -margin : edge === 1 ? W + margin : random(0, W);
     e.y = edge === 2 ? -margin : edge === 3 ? H + margin : random(0, H);
@@ -133,9 +143,9 @@
     e.a = initial ? random(-Math.PI, Math.PI) : Math.atan2(H * .5 - e.y, W * .5 - e.x) + random(-.65, .65);
     e.target = e.a; e.age = 0; e.wait = initial ? 0 : random(.2, 1.5);
   }
-  function create(type, size, W, H, index = 0) {
+  function create(type, size, W, H, index = 0, group = null) {
     const p = byId[type] || byId.roach;
-    const e = { type: p.id, size, phase: random(0, TAU), velocity: 0, decision: random(.3, 2), pause: 0, seed: random(0, TAU), alarm: 0 };
+    const e = { type: p.id, size, group, phase: random(0, TAU), velocity: 0, decision: random(.3, 2), pause: 0, seed: random(0, TAU), alarm: 0 };
     enter(e, W, H, index < 3); return e;
   }
   function step(entities, dtMs, W, H, speed, trail = false) {
@@ -160,7 +170,7 @@
       for (const other of entities) {
         if (other === e || other.wait > 0) continue;
         const dx = e.x - other.x, dy = e.y - other.y, distance = Math.hypot(dx, dy);
-        const spacing = Math.max(5, (p.length * e.size + byId[other.type].length * other.size) * .65);
+        const spacing = Math.max(5, (lengthOf(e) * e.size + lengthOf(other) * other.size) * .65);
         if (distance > .01 && distance < spacing) target += angleDelta(Math.atan2(dy, dx) - target) * (1 - distance / spacing) * .75;
       }
       const turn = Math.max(-dt * 2.8, Math.min(dt * 2.8, angleDelta(target - e.a)));
@@ -170,8 +180,8 @@
       const distance = e.velocity * dt;
       e.x += Math.cos(e.a) * distance; e.y += Math.sin(e.a) * distance;
       // Foot cycles follow distance travelled; a paused animal plants its feet.
-      e.phase += distance / Math.max(1.3, p.length * e.size * .28) * TAU;
-      const margin = Math.max(25, p.length * e.size * 1.8);
+      e.phase += distance / Math.max(1.3, lengthOf(e) * e.size * .28) * TAU;
+      const margin = Math.max(25, lengthOf(e) * e.size * 1.8);
       if (e.x < -margin || e.x > W + margin || e.y < -margin || e.y > H + margin) {
         enter(e, W, H, false);
         if (trail) { e.x = -10; e.y = H * .5; e.a = e.target = 0; }
@@ -181,7 +191,7 @@
       const a = entities[i], b = entities[j];
       if (a.wait > 0 || b.wait > 0) continue;
       const dx = b.x - a.x, dy = b.y - a.y, distance = Math.hypot(dx, dy);
-      const minimum = Math.max(2.5, (byId[a.type].length * a.size + byId[b.type].length * b.size) * .32);
+      const minimum = Math.max(2.5, (lengthOf(a) * a.size + lengthOf(b) * b.size) * .32);
       if (distance < minimum) {
         const push = (minimum - distance) * .5, nx = distance ? dx / distance : 1, ny = distance ? dy / distance : 0;
         a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
@@ -196,16 +206,17 @@
       }
     }
   }
-  function preview(canvas, type, language) {
+  function preview(canvas, type, language, group = null) {
     const c = canvas.getContext('2d'), w = canvas.clientWidth || 350, h = 220, dpr = Math.min(devicePixelRatio || 1, 2);
     canvas.width = w * dpr; canvas.height = h * dpr; c.scale(dpr, dpr);
-    const ids = type === 'mixed' ? ['roach', 'spider', 'centipede'] : [byId[type] ? type : 'spider'];
+    const examples = group === 'small' ? ['mite', 'weevil', 'aphid'] : group === 'large' ? ['giantroach', 'giantcentipede', 'waterbug'] : ['roach', 'spider', 'centipede'];
+    const ids = type === 'mixed' || type === 'mixedAll' ? examples : [byId[type] ? type : 'spider'];
     for (let i = 0; i < ids.length; i++) {
       const p = byId[ids[i]], x = w * (i + .5) / ids.length;
-      draw(c, { type: p.id, x, y: 100, a: 0, phase: 1.1, size: 1 }, (ids.length === 1 ? 62 : Math.min(58, w / ids.length * p.bodyFraction * .85)) / p.length);
+      draw(c, { type: p.id, x, y: 100, a: 0, phase: 1.1, size: 1, group }, (ids.length === 1 ? 62 : Math.min(58, w / ids.length * p.bodyFraction * .85)) / displayLength(p.id, group));
       c.fillStyle = '#47514f'; c.font = '11px system-ui'; c.textAlign = 'center';
       c.fillText(p[language] || p.en, x, 204, w / ids.length - 12);
     }
   }
-  window.Arthropods = { species, byId, create, draw, step, flee, preview, ready, isReady: () => loaded, hasLoadError: () => loadError, cacheSize: () => cache.size, frameCacheSize: () => [...cache.values()].reduce((sum, art) => sum + art.frames.size, 0) };
+  window.Arthropods = { species, byId, groups, displayLength, create, draw, step, flee, preview, ready, isReady: () => loaded, hasLoadError: () => loadError, cacheSize: () => cache.size, frameCacheSize: () => [...cache.values()].reduce((sum, art) => sum + art.frames.size, 0) };
 })();
