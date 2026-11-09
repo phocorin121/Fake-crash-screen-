@@ -85,7 +85,7 @@ A flat front-on natural macro photograph of internal liquid-crystal pressure dam
 All healthy undamaged screen areas are completely transparent. Damage itself should look like real physically injured LCD pixels and ink bleed beneath clear cover glass. No cast shadow, no clear-gray haze, no reflections of a camera or room, no drawn outlines, no gradient black disk, no vector illustration, no dramatic neon, no sparks. Refined subtle realistic dark damage with crisp microstructure.
 ```
 
-The subsequent all-theme upgrade and its six complete final prompts are recorded in [FEED_GENERATION_PROMPTS.md](FEED_GENERATION_PROMPTS.md).
+The all-theme upgrade and its six complete final prompts are recorded in [FEED_GENERATION_PROMPTS.md](FEED_GENERATION_PROMPTS.md). The subsequent casual phone-style additions, with seven further final prompts, are recorded in [FEED_SNAPSHOT_PROMPTS.md](FEED_SNAPSHOT_PROMPTS.md).
 
 ## 2026-11-10 reference-guided revision
 

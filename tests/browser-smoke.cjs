@@ -192,13 +192,13 @@ async function test(name, run) {
   await test('All seven fictional Explore themes, feed growth and language changes work', async () => {
     for (const theme of ['crypto', 'dolls', 'potato', 'hobbies', 'women', 'men', 'animals']) {
       await open('explore'); await page.locator('[data-key="exploreTheme"]').selectOption(theme); await start();
-      assert.ok(await page.locator('.explore-tile').count() >= 36);
+      assert.ok(await page.locator('#exploreGrid .explore-tile').count() >= 18);
       await page.locator('#language').selectOption('ja');
       assert.match(await page.locator('.explore-disclaimer').textContent(), /架空/);
       await page.locator('#language').selectOption('en');
       await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
-      await page.waitForFunction(() => document.querySelectorAll('.explore-tile').length > 36, null, { timeout: 5000 });
-      assert.ok(await page.locator('.explore-tile').count() > 36);
+      await page.waitForFunction(() => document.querySelectorAll('#exploreGrid .explore-tile').length > 18, null, { timeout: 5000 });
+      assert.ok(await page.locator('#exploreGrid .explore-tile').count() > 18);
       await page.locator('#exploreExit').click();
     }
   });
@@ -380,7 +380,7 @@ async function test(name, run) {
     assert.match(await page.locator('#exploreGrid .explore-photo image').first().getAttribute('href'), /assets\/(?:crypto|dolls|potato|hobbies|women|men|animals)-feed\.webp/);
     await page.locator('#exploreGrid .explore-tile').first().click();
     assert.ok(await page.locator('#explorePost').isVisible());
-    assert.match(await page.locator('#explorePost').textContent(), /Fictional post/);
+    assert.match(await page.locator('#explorePost').textContent(), /Fictional photo posts/);
     await page.locator('#closePost').click();
     assert.equal(await page.locator('#explorePost').isVisible(),false);
     await page.locator('#exploreExit').click();
@@ -437,38 +437,136 @@ async function test(name, run) {
     await page.locator('[data-key="hairCount"]').selectOption('1');
   });
 
-  await test('All seven Explore themes use sixteen distinct decoded portrait photos, matching captions and post images', async () => {
+  await test('All seven themes have 32 unique portrait posts, a finite end, and 224 distinct decoded photographs', async () => {
     const decodedPhotos=new Set();
     for(const theme of ['crypto','dolls','potato','hobbies','women','men','animals']){
       await open('explore');await page.locator('[data-key="exploreTheme"]').selectOption(theme);
       assert.ok((await page.locator('.preview .feed-mini image').first().getAttribute('href')).endsWith(theme+'-feed.webp'));
       await start();
-      const tiles=await page.locator('#exploreGrid .explore-tile').evaluateAll(nodes=>nodes.slice(0,36).map(n=>({photo:n.dataset.photo,theme:n.dataset.theme,caption:n.dataset.caption,atlas:n.querySelector('image').getAttribute('href'),ratio:n.getBoundingClientRect().height/n.getBoundingClientRect().width})));
-      assert.equal(new Set(tiles.slice(0,16).map(t=>t.photo)).size,16);
-      assert.equal(new Set(tiles.slice(0,16).map(t=>t.caption)).size,16);
-      assert.equal(new Set(tiles.slice(16,32).map(t=>t.photo)).size,16);
-      assert.notDeepEqual(tiles.slice(0,16).map(t=>t.photo),tiles.slice(16,32).map(t=>t.photo));
-      assert.ok(tiles.every((t,i)=>t.theme===theme&&t.atlas.endsWith(theme+'-feed.webp')&&t.ratio>1.25&&t.ratio<1.4&&(!i||t.photo!==tiles[i-1].photo)));
+      for(let i=0;i<3&&(await page.locator('#exploreGrid .explore-tile').count())<32;i++){
+        const count=await page.locator('#exploreGrid .explore-tile').count();await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
+        await page.waitForFunction(previous=>document.querySelectorAll('#exploreGrid .explore-tile').length>previous,count,{timeout:5000});
+      }
+      const tiles=await page.locator('#exploreGrid .explore-tile').evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.postId,photo:n.dataset.photo,theme:n.dataset.theme,caption:n.dataset.caption,atlas:n.querySelector('image').getAttribute('href'),ratio:n.getBoundingClientRect().height/n.getBoundingClientRect().width,views:n.dataset.views})));
+      assert.equal(tiles.length,32);assert.equal(new Set(tiles.map(t=>t.id)).size,32);assert.equal(new Set(tiles.map(t=>t.photo)).size,32);assert.equal(new Set(tiles.map(t=>t.caption)).size,32);
+      assert.equal(tiles.filter(t=>t.atlas.endsWith(theme+'-snapshots.webp')).length,16);
+      assert.ok(tiles.every(t=>t.theme===theme&&t.ratio>1.25&&t.ratio<1.4));
+      assert.equal(await page.locator('#feedMore').count(),0);assert.ok(await page.locator('.feed-end').isVisible());
+      await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(100);assert.equal(await page.locator('#exploreGrid .explore-tile').count(),32);
       assert.equal(await page.locator('#exploreGrid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),3);
-      const fingerprints=await page.evaluate(async theme=>{
-        const image=new Image();image.src='assets/'+theme+'-feed.webp';await image.decode();
-        if(Math.abs(image.naturalWidth/image.naturalHeight-.75)>.005)throw Error('Atlas is not portrait 3:4: '+theme);
-        const c=document.createElement('canvas');c.width=12;c.height=16;const g=c.getContext('2d');
-        return Array.from({length:16},(_,i)=>{g.drawImage(image,i%4*image.width/4,Math.floor(i/4)*image.height/4,image.width/4,image.height/4,0,0,12,16);return c.toDataURL()});
-      },theme);
-      assert.equal(new Set(fingerprints).size,16);
-      fingerprints.forEach(p=>decodedPhotos.add(p));
+      for(const suffix of ['feed','snapshots']){
+        const fingerprints=await page.evaluate(async ({theme,suffix})=>{
+          const image=new Image();image.src='assets/'+theme+'-'+suffix+'.webp';await image.decode();
+          if(Math.abs(image.naturalWidth/image.naturalHeight-.75)>.005)throw Error('Atlas is not 3:4: '+theme);
+          const c=document.createElement('canvas');c.width=12;c.height=16;const g=c.getContext('2d');
+          return Array.from({length:16},(_,i)=>{g.drawImage(image,i%4*image.width/4,Math.floor(i/4)*image.height/4,image.width/4,image.height/4,0,0,12,16);return c.toDataURL()});
+        },{theme,suffix});assert.equal(new Set(fingerprints).size,16);fingerprints.forEach(p=>decodedPhotos.add(p));
+      }
       await page.locator('#exploreGrid .explore-tile').nth(9).click();
-      assert.ok((await page.locator('#explorePost image').getAttribute('href')).endsWith(theme+'-feed.webp'));
-      assert.equal(await page.locator('#explorePost p').textContent(),tiles[9].caption);
-      await page.locator('#closePost').click();
-      await page.locator('#language').selectOption('ja');
-      assert.equal(new Set(await page.locator('#exploreGrid .tile-copy').evaluateAll(nodes=>nodes.slice(0,16).map(n=>n.textContent))).size,16);
-      assert.ok(!(await page.locator('#exploreGrid').innerText()).includes('undefined'));
-      await page.screenshot({path:path.join(output,'v5-explore-'+theme+'.png'),scale:'css'});
+      assert.equal(await page.locator('#explorePost image').getAttribute('href'),tiles[9].atlas);assert.equal(await page.locator('#explorePost p').first().textContent(),tiles[9].caption);
+      assert.equal(await page.locator('#explorePost .post-views').getAttribute('data-views'),tiles[9].views);
+      await page.locator('#closePost').click();await page.locator('#language').selectOption('ja');
+      assert.equal(await page.locator('#exploreGrid .explore-tile').count(),32);assert.equal(new Set(await page.locator('#exploreGrid .tile-copy').allTextContents()).size,32);
+      await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:path.join(output,'v6-explore-'+theme+'.png'),scale:'css'});
       await page.locator('#language').selectOption('en');await page.locator('#exploreExit').click();
     }
-    assert.equal(decodedPhotos.size,112);
+    assert.equal(decodedPhotos.size,224);
+  });
+
+  await test('Post view counts stay fixed across navigation, reload and Japanese/English formatting', async () => {
+    await open('explore');await page.locator('[data-key="exploreTheme"]').selectOption('crypto');await start();
+    const first=page.locator('#exploreGrid [data-post-id="crypto:0"]');
+    assert.equal(await first.getAttribute('data-views'),'184000');
+    assert.equal(await first.locator('.tile-views').textContent(),'◉ 184K');
+    const before=await page.locator('#exploreGrid .explore-tile').evaluateAll(nodes=>nodes.map(n=>[n.dataset.postId,n.dataset.views]));
+    await page.locator('#language').selectOption('ja');
+    assert.equal(await first.locator('.tile-views').textContent(),'◉ 18.4万');
+    assert.deepEqual(await page.locator('#exploreGrid .explore-tile').evaluateAll(nodes=>nodes.map(n=>[n.dataset.postId,n.dataset.views])),before);
+    await page.locator('.feed-nav [data-feed-view="search"]').click();await page.locator('#feedQuery').fill('コインとマーケット');
+    assert.equal(await page.locator('#exploreGrid .explore-tile').count(),1);assert.equal(await first.getAttribute('data-views'),'184000');
+    await first.click();assert.equal(await page.locator('#explorePost .post-views').getAttribute('data-views'),'184000');
+    await page.keyboard.press('Escape');assert.equal(await page.locator('#explorePost').isVisible(),false);
+    assert.equal(await page.evaluate(()=>selected),'__explore_live');
+    await page.reload();await page.locator('[data-id="explore"]').click();await start();
+    assert.equal(await page.locator('#exploreGrid [data-post-id="crypto:0"]').getAttribute('data-views'),'184000');
+    await page.locator('#language').selectOption('en');
+  });
+
+  await test('All five navigation buttons, both top actions, search/filter, keyboard entry and dialog dismissal work', async () => {
+    await open('explore');await start();
+    assert.equal(await page.locator('.feed-nav button').count(),5);
+    assert.equal(await page.locator('.feed-nav button svg').count(),5);
+    await page.locator('.feed-top-actions [data-feed-view="search"]').click();
+    assert.ok(await page.locator('#feedQuery').isVisible());
+    await page.locator('#feedQuery').fill('zzzzzz-no-post');assert.equal(await page.locator('#exploreGrid .explore-tile').count(),0);
+    await page.locator('#feedQuery').press('Backspace');assert.equal(await page.evaluate(()=>selected),'__explore_live');
+    await page.locator('#feedQuery').fill('');await page.locator('#feedThemeFilter').selectOption('potato');
+    assert.ok(await page.locator('#exploreGrid .explore-tile').evaluateAll(nodes=>nodes.every(n=>n.dataset.theme==='potato')));
+    assert.equal(await page.locator('#feedResultCount').textContent(),'32 posts');
+    await page.locator('.feed-nav [data-feed-action="create"]').click();assert.ok(await page.locator('#exploreComposer').isVisible());
+    await page.locator('#postCaption').fill('A caption');await page.locator('#postCaption').press('Backspace');
+    assert.equal(await page.locator('#postCaption').inputValue(),'A captio');
+    assert.equal(await page.evaluate(()=>selected),'__explore_live');
+    await page.keyboard.press('Escape');assert.equal(await page.locator('#exploreComposer').isVisible(),false);
+    await page.locator('.feed-top-actions [data-feed-view="likes"]').click();assert.ok(await page.locator('.feed-empty').isVisible());
+    await page.locator('.feed-nav [data-feed-view="profile"]').click();assert.ok(await page.locator('.feed-profile').isVisible());
+    await page.locator('.feed-nav [data-feed-view="home"]').click();assert.equal(await page.locator('.feed-nav [aria-current="page"]').getAttribute('data-feed-view'),'home');
+    for(const width of [320,390,768,1440]){
+      await page.setViewportSize({width,height:844});
+      const boxes=await page.locator('.feed-nav button').evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();return {x:b.x,right:b.right,y:b.y,bottom:b.bottom,w:b.width,h:b.height}}));
+      assert.ok(boxes.every(b=>b.x>=0&&b.right<=width&&b.y>=0&&b.bottom<=844&&b.w>=44&&b.h>=44));
+    }
+    await page.setViewportSize({width:390,height:844});
+  });
+
+  await test('Likes save to a working favorites screen, survive reload and can be removed', async () => {
+    await open('explore');await page.locator('[data-key="exploreTheme"]').selectOption('animals');await start();
+    const id=await page.locator('#exploreGrid .explore-tile').first().getAttribute('data-post-id');
+    await page.locator('#exploreGrid .explore-tile').first().click();await page.locator('#likePost').click();
+    assert.equal(await page.locator('#likePost').getAttribute('aria-pressed'),'true');
+    await page.locator('#closePost').click();await page.locator('.feed-nav [data-feed-view="likes"]').click();
+    assert.equal(await page.locator('#exploreGrid .explore-tile').count(),1);assert.equal(await page.locator('#exploreGrid .explore-tile').getAttribute('data-post-id'),id);
+    await page.reload();await page.locator('[data-id="explore"]').click();await start();await page.locator('.feed-nav [data-feed-view="likes"]').click();
+    assert.equal(await page.locator('#exploreGrid .explore-tile').getAttribute('data-post-id'),id);
+    await page.locator('#exploreGrid .explore-tile').click();await page.locator('#likePost').click();assert.equal(await page.locator('#likePost').getAttribute('aria-pressed'),'false');
+    await page.locator('#closePost').click();assert.equal(await page.locator('#exploreGrid .explore-tile').count(),0);
+    assert.ok(await page.locator('.feed-empty').isVisible());
+  });
+
+  await test('Local photo creation, escaped captions and profile persistence work without network uploads', async () => {
+    await open('explore');await start();await page.locator('.feed-nav [data-feed-action="create"]').click();
+    const caption='<img src=x onerror=alert(1)> ローカルの写真';
+    await page.locator('#postCaption').fill(caption);
+    const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=160;c.height=200;const g=c.getContext('2d');g.fillStyle='#90887d';g.fillRect(0,0,160,200);g.fillStyle='#587968';g.fillRect(20,30,70,120);return c.toDataURL('image/png').split(',')[1]});
+    await page.locator('#postImage').setInputFiles({name:'local-demo.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+    await page.locator('#postImagePreview').waitFor({state:'visible'});await page.locator('#saveFeedPost').click();
+    assert.equal(await page.locator('#exploreComposer').isVisible(),false);assert.ok(await page.locator('.feed-profile').isVisible());
+    assert.match(await page.locator('.explore-note').textContent(),/includes your local photos/);
+    assert.equal(await page.locator('#exploreGrid .explore-tile').count(),1);
+    assert.equal(await page.locator('#exploreGrid .tile-copy').textContent(),caption);
+    assert.equal(await page.locator('#exploreGrid img').count(),1);
+    assert.match(await page.locator('#exploreGrid img').getAttribute('src'),/^data:image\/jpeg;base64,/);
+    const id=await page.locator('#exploreGrid .explore-tile').getAttribute('data-post-id');
+    await page.reload();await page.locator('[data-id="explore"]').click();await start();await page.locator('.feed-nav [data-feed-view="profile"]').click();
+    assert.equal(await page.locator('#exploreGrid .explore-tile').getAttribute('data-post-id'),id);
+    await page.locator('#exploreGrid .explore-tile').click();assert.equal(await page.locator('#explorePost p').first().textContent(),caption);
+    assert.match(await page.locator('#explorePost .post-fiction').textContent(),/your local photo/);
+    await page.locator('#closePost').click();await page.locator('#language').selectOption('ja');
+    assert.match(await page.locator('.feed-profile').textContent(),/自分の投稿: 1/);await page.locator('#language').selectOption('en');
+  });
+
+  await test('Failed local saves show errors and preserve the form; malformed feed storage recovers', async () => {
+    await open('explore');await start();await page.locator('#exploreGrid .explore-tile').first().click();
+    await page.evaluate(()=>{Storage.prototype.setItem=function(){throw new DOMException('Full','QuotaExceededError')}});
+    await page.locator('#likePost').click();assert.equal(await page.locator('#likePost').getAttribute('aria-pressed'),'false');assert.match(await page.locator('#postSaveStatus').textContent(),/Could not save/);
+    await page.locator('#closePost').click();await page.locator('.feed-nav [data-feed-action="create"]').click();
+    await page.locator('#postCaption').fill('Keep this draft');
+    await page.locator('#postImage').setInputFiles({name:'tiny.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB1sAAAAASUVORK5CYII=','base64')});
+    await page.locator('#postImagePreview').waitFor({state:'visible'});await page.locator('#saveFeedPost').click();
+    assert.ok(await page.locator('#exploreComposer').isVisible());assert.equal(await page.locator('#postCaption').inputValue(),'Keep this draft');assert.match(await page.locator('#composerStatus').textContent(),/Could not save/);
+    await page.reload();await page.evaluate(()=>localStorage.setItem('exploreData','broken json'));await page.reload();
+    await page.locator('[data-id="explore"]').click();await start();await page.locator('.feed-nav [data-feed-view="profile"]').click();assert.equal(await page.locator('#exploreGrid .explore-tile').count(),0);
+    await page.evaluate(()=>{localStorage.removeItem('exploreData');exploreData=null});await page.locator('#exploreExit').click();
   });
 
   await test('Offline file opening keeps all screens and models available; no external runtime requests', async () => {
@@ -478,8 +576,8 @@ async function test(name, run) {
     assert.equal(await local.locator('[data-id]').count(), 18);
     await local.locator('[data-id="bugs"]').click(); await local.locator('#start').click();
     assert.equal(await local.evaluate(() => Arthropods.species.length), 28);
-    for(const theme of ['crypto','dolls','potato','hobbies','women','men','animals']){
-      const size=await local.evaluate(async theme=>{const image=new Image();image.src='assets/'+theme+'-feed.webp';await image.decode();return image.naturalWidth},theme);
+    for(const theme of ['crypto','dolls','potato','hobbies','women','men','animals'])for(const suffix of ['feed','snapshots']){
+      const size=await local.evaluate(async ({theme,suffix})=>{const image=new Image();image.src='assets/'+theme+'-'+suffix+'.webp';await image.decode();return image.naturalWidth},{theme,suffix});
       assert.ok(size>=1000,theme+' opens offline');
     }
     await offline.close();
