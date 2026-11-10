@@ -101,7 +101,7 @@ if(delay){cd.style.display='grid';cd.textContent=delay;countdownTimer=setInterva
 function go(){if(selected==='explore'){resetExploreSession();document.body.classList.remove('effect-active');stage.style.display='none';selected='__explore_live';render();scrollTo(0,0);return}running=true;last=performance.now();scheduleFrame()}
 function exit(){document.body.classList.remove('effect-active');running=false;cancelAnimationFrame(raf);raf=0;clearInterval(countdownTimer);countdownTimer=0;clearTimeout(hold);state.down=false;stage.style.display='none';document.getElementById('countdown').style.display='none'}
 
-window.addEventListener('keydown',e=>{if(e.key==='Backspace'&&e.target.closest('input,textarea,[contenteditable=true]'))return;if(e.key==='Escape'&&document.querySelector('dialog[open]'))return;if(e.key==='Escape'||e.key==='Backspace'){if(selected==='__explore_live')exitExplore();else exit()}});
+window.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const dialogOpen=document.querySelector('dialog[open]');if(e.key==='Backspace'&&(dialogOpen||e.target.closest('input,textarea,select,[contenteditable]')))return;if(e.key==='Escape'&&dialogOpen)return;if(e.key==='Escape'||e.key==='Backspace'){if(selected==='__explore_live')exitExplore();else exit()}});
 window.addEventListener('resize',()=>{drawSpecimen();if(stage.style.display==='block'){resize();scheduleFrame()}});
 document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);raf=0;clearTimeout(hold);clearTimeout(exploreHold);state.down=false;if(!document.hidden){last=performance.now();scheduleFrame()}});
 motionQuery.addEventListener('change',()=>{last=performance.now();scheduleFrame()});

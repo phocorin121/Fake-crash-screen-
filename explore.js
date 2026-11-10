@@ -45,17 +45,43 @@ const feedEscape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 const feedTheme=value=>Object.hasOwn(feedPhotos,value)?value:'crypto';
 const feedThemeName=theme=>{const item=exploreThemes.find(item=>item[0]===theme);return item?item[lang==='ja'?2:1]:theme};
 function resetExploreSession(){exploreSession={view:'home',query:'',theme:'all',limit:18}}
-function getExploreData(){
-  if(exploreData)return exploreData;
+function normalizeExplorePost(post){
+  if(!post||typeof post.id!=='string'||!/^local:[a-z0-9-]+$/i.test(post.id)||typeof post.image!=='string'||!/^data:image\/(?:jpeg|png|webp);base64,/.test(post.image)||typeof post.caption!=='string')return null;
+  return {id:post.id,image:post.image,caption:post.caption.slice(0,160),theme:feedTheme(post.theme),createdAt:Number.isFinite(post.createdAt)?post.createdAt:0};
+}
+function getExploreData(refresh=false){
+  if(exploreData&&!refresh)return exploreData;
   let stored;try{stored=JSON.parse(readPreference('exploreData','{}'))}catch{stored={}}
-  const posts=Array.isArray(stored?.posts)?stored.posts.filter(p=>p&&typeof p.id==='string'&&/^local:[a-z0-9-]+$/i.test(p.id)&&typeof p.image==='string'&&/^data:image\/(?:jpeg|png|webp);base64,/.test(p.image)&&typeof p.caption==='string').map(p=>({id:p.id,image:p.image,caption:p.caption.slice(0,160),theme:feedTheme(p.theme)})):[];
-  const unique=new Map(posts.map(p=>[p.id,p]));
-  exploreData={posts:[...unique.values()],likes:Array.isArray(stored?.likes)?[...new Set(stored.likes.filter(id=>typeof id==='string'))]:[]};
-  return exploreData;
+  const legacyPosts=Array.isArray(stored?.posts)?stored.posts.map(normalizeExplorePost).filter(Boolean):[];
+  const likes=new Set(Array.isArray(stored?.likes)?stored.likes.filter(id=>typeof id==='string'):[]),posts=[];
+  // Each new post/like is an independent record. Concurrent tabs never replace
+  // the whole collection, and the original record remains a read-only fallback.
+  try{for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);if(!key)continue;
+    if(key.startsWith('explorePost:')){
+      let post;try{post=normalizeExplorePost(JSON.parse(localStorage.getItem(key)))}catch{continue}
+      if(post&&key==='explorePost:'+post.id)posts.push(post);
+    }else if(key.startsWith('exploreLike:')){
+      const id=key.slice('exploreLike:'.length),value=localStorage.getItem(key);
+      if(value==='1')likes.add(id);else if(value==='0')likes.delete(id);
+    }
+  }}catch{}
+  posts.sort((a,b)=>b.createdAt-a.createdAt||b.id.localeCompare(a.id));
+  const unique=new Map();for(const post of [...posts,...legacyPosts])if(!unique.has(post.id))unique.set(post.id,post);
+  exploreData={posts:[...unique.values()],likes:[...likes]};return exploreData;
 }
-function storeExploreData(data){
-  try{localStorage.setItem('exploreData',JSON.stringify(data));exploreData=data;return true}catch{return false}
+function storeExploreRecord(key,value){
+  try{localStorage.setItem(key,value);exploreData=null;return true}catch{return false}
 }
+window.addEventListener('storage',event=>{
+  if(event.key!==null&&event.key!=='exploreData'&&!event.key.startsWith('explorePost:')&&!event.key.startsWith('exploreLike:'))return;
+  exploreData=null;
+  if(!document.getElementById('exploreContent')||selected!=='__explore_live')return;
+  if(exploreSession.view==='profile')refreshExploreContent();
+  else{document.querySelector('.explore-note').textContent=feedText(getExploreData().posts.length?'mixedFiction':'fiction');refreshFeedResults()}
+  const dialog=document.getElementById('explorePost');
+  if(dialog?.open){const liked=getExploreData().likes.includes(dialog.dataset.postId),button=dialog.querySelector('#likePost');button.setAttribute('aria-pressed',String(liked));button.textContent=(liked?'♥ ':'♡ ')+(liked?feedText('liked'):feedText('like'))}
+});
 function feedViews(theme,index){
   if(theme==='crypto'&&index===0)return 184000;
   let hash=2166136261;for(const c of theme+':'+index)hash=Math.imul(hash^c.charCodeAt(0),16777619)>>>0;
@@ -135,12 +161,13 @@ function navigateExplore(view){exploreSession.view=view;exploreSession.limit=18;
 function showExplorePost(id){
   const post=allFeedPosts().find(p=>p.id===id);if(!post)return;
   let dialog=document.getElementById('explorePost');if(!dialog){dialog=document.createElement('dialog');dialog.id='explorePost';document.body.append(dialog)}
+  dialog.dataset.postId=id;
   const liked=getExploreData().likes.includes(id);
   dialog.innerHTML='<div class="post-actions"><button id="closePost" class="secondary">'+feedText('close')+'</button><button id="likePost" aria-pressed="'+liked+'">'+(liked?'♥ ':'♡ ')+(liked?feedText('liked'):feedText('like'))+'</button></div><div class="post-photo">'+postPhotoMarkup(post)+'</div><p>'+feedEscape(post.caption)+'</p><small class="post-views" data-views="'+post.views+'">◉ '+formatFeedViews(post.views)+'</small><small class="post-fiction">'+feedText(post.image?'localPostNote':'fiction')+'</small><p id="postSaveStatus" role="status"></p>';
   dialog.querySelector('#closePost').onclick=()=>dialog.close();
   dialog.querySelector('#likePost').onclick=()=>{
-    const current=getExploreData(),has=current.likes.includes(id),next={...current,likes:has?current.likes.filter(key=>key!==id):[...current.likes,id]};
-    if(!storeExploreData(next)){dialog.querySelector('#postSaveStatus').textContent=feedText('storageError');return}
+    const has=dialog.querySelector('#likePost').getAttribute('aria-pressed')==='true';
+    if(!storeExploreRecord('exploreLike:'+id,has?'0':'1')){dialog.querySelector('#postSaveStatus').textContent=feedText('storageError');return}
     const button=dialog.querySelector('#likePost');button.setAttribute('aria-pressed',String(!has));button.textContent=(!has?'♥ ':'♡ ')+(!has?feedText('liked'):feedText('like'));
     dialog.querySelector('#postSaveStatus').textContent=feedText(has?'removed':'saved');refreshExploreContent();
   };
@@ -172,9 +199,8 @@ function showExploreComposer(){
   dialog.querySelector('#feedPostForm').onsubmit=async e=>{
     e.preventDefault();if(imageTask)await imageTask;if(!active())return;
     const caption=dialog.querySelector('#postCaption').value.trim();if(!caption||!pendingImage){status.textContent=feedText('captionError');return}
-    const post={id:'local:'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),caption,image:pendingImage,theme:dialog.querySelector('#postTheme').value};
-    const current=getExploreData(),next={...current,posts:[post,...current.posts]};
-    if(!storeExploreData(next)){status.textContent=feedText('storageError');return}
+    const post={id:'local:'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),caption,image:pendingImage,theme:dialog.querySelector('#postTheme').value,createdAt:Date.now()};
+    if(!storeExploreRecord('explorePost:'+post.id,JSON.stringify(post))){status.textContent=feedText('storageError');return}
     dialog.close();navigateExplore('profile');document.getElementById('feedStatus').textContent=feedText('saved');
   };
   dialog.showModal();

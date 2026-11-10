@@ -9,6 +9,7 @@ const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const results = [];
 let browser, server;
 let performanceReport;
+const persistenceReport={};
 
 async function test(name, run) {
   const start = Date.now();
@@ -565,8 +566,112 @@ async function test(name, run) {
     await page.locator('#postImagePreview').waitFor({state:'visible'});await page.locator('#saveFeedPost').click();
     assert.ok(await page.locator('#exploreComposer').isVisible());assert.equal(await page.locator('#postCaption').inputValue(),'Keep this draft');assert.match(await page.locator('#composerStatus').textContent(),/Could not save/);
     await page.reload();await page.evaluate(()=>localStorage.setItem('exploreData','broken json'));await page.reload();
-    await page.locator('[data-id="explore"]').click();await start();await page.locator('.feed-nav [data-feed-view="profile"]').click();assert.equal(await page.locator('#exploreGrid .explore-tile').count(),0);
-    await page.evaluate(()=>{localStorage.removeItem('exploreData');exploreData=null});await page.locator('#exploreExit').click();
+    await page.locator('[data-id="explore"]').click();await start();await page.locator('.feed-nav [data-feed-view="profile"]').click();assert.equal(await page.locator('#exploreGrid .explore-tile').count(),1);
+    await page.evaluate(()=>{for(const key of Object.keys(localStorage))if(key==='exploreData'||key.startsWith('explorePost:')||key.startsWith('exploreLike:'))localStorage.removeItem(key);exploreData=null});await page.locator('#exploreExit').click();
+  });
+
+  const reviewPng='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB1sAAAAASUVORK5CYII=';
+  const openFeedOn=async target=>{
+    await target.goto('http://127.0.0.1:4174/');
+    await target.locator('#language').selectOption('en');
+    await target.locator('[data-id="explore"]').click();await target.locator('#start').click();
+    await target.locator('#exploreGrid').waitFor();
+  };
+  const preparePostOn=async (target,caption)=>{
+    await target.locator('.feed-nav [data-feed-action="create"]').click();
+    await target.locator('#postCaption').fill(caption);
+    await target.locator('#postImage').setInputFiles({name:'regression.png',mimeType:'image/png',buffer:Buffer.from(reviewPng,'base64')});
+    await target.locator('#postImagePreview').waitFor({state:'visible'});
+  };
+  const makeReviewContext=async ()=>{
+    const shared=await browser.newContext({viewport:{width:390,height:844}});
+    shared.on('page',target=>{target.on('pageerror',error=>errors.push(error.message));target.on('request',req=>requests.push(req.url()))});
+    return shared;
+  };
+
+  await test('Two tabs preserve legacy photos, independent posts and likes; storage updates do not erase a draft', async () => {
+    const shared=await makeReviewContext();
+    try{
+      const a=await shared.newPage(),b=await shared.newPage();
+      await a.goto('http://127.0.0.1:4174/');
+      const legacy={posts:[{id:'local:legacy-1',image:'data:image/png;base64,'+reviewPng,caption:'Existing saved photo',theme:'crypto'}],likes:['crypto:0']};
+      await a.evaluate(data=>localStorage.setItem('exploreData',JSON.stringify(data)),legacy);
+      await openFeedOn(a);await openFeedOn(b);
+      await b.locator('.feed-nav [data-feed-view="profile"]').click();
+      assert.equal(await b.locator('#exploreGrid .explore-tile').count(),1);
+      await preparePostOn(a,'From tab A');await a.locator('#saveFeedPost').click();
+      await b.waitForFunction(()=>document.querySelectorAll('#exploreGrid .explore-tile').length===2);
+      await b.locator('.feed-nav [data-feed-view="home"]').click();
+      await b.locator('[data-post-id="crypto:1"]').click();await b.locator('#likePost').click();await b.locator('#closePost').click();
+      await a.waitForFunction(()=>document.querySelector('.feed-profile')?.textContent.includes('Liked posts: 2'));
+      await preparePostOn(a,'Draft survives another tab');
+      await b.locator('[data-post-id="crypto:2"]').click();await b.locator('#likePost').click();await b.locator('#closePost').click();
+      await a.waitForFunction(()=>document.querySelector('.feed-profile')?.textContent.includes('Liked posts: 3'));
+      assert.ok(await a.locator('#exploreComposer').isVisible());
+      assert.equal(await a.locator('#postCaption').inputValue(),'Draft survives another tab');
+      assert.equal(await a.locator('#postImage').evaluate(input=>input.files.length),1);
+      await a.locator('#closeComposer').click();
+      await a.locator('.feed-nav [data-feed-view="likes"]').click();await a.locator('[data-post-id="crypto:0"]').click();await a.locator('#likePost').click();await a.locator('#closePost').click();
+      await b.locator('.feed-nav [data-feed-view="profile"]').click();
+      await b.waitForFunction(()=>document.querySelector('.feed-profile')?.textContent.includes('Liked posts: 2'));
+      await preparePostOn(b,'From tab B');await b.locator('#saveFeedPost').click();
+      for(const target of [a,b]){
+        await openFeedOn(target);await target.locator('.feed-nav [data-feed-view="profile"]').click();
+        assert.equal(await target.locator('#exploreGrid .explore-tile').count(),3);
+        assert.deepEqual(new Set(await target.locator('#exploreGrid .tile-copy').allTextContents()),new Set(['Existing saved photo','From tab A','From tab B']));
+        await target.locator('.feed-nav [data-feed-view="likes"]').click();
+        assert.deepEqual(new Set(await target.locator('#exploreGrid .explore-tile').evaluateAll(nodes=>nodes.map(n=>n.dataset.postId))),new Set(['crypto:1','crypto:2']));
+      }
+      assert.deepEqual(await a.evaluate(()=>JSON.parse(localStorage.getItem('exploreData'))),legacy);
+      persistenceReport.legacyAndLiveTabs={preservedLegacyPhotos:1,photosAfterReloadInEachTab:3,likesAfterReloadInEachTab:2,draftAndPhotoSelectionPreserved:true,legacyRecordUnchanged:true};
+    }finally{await shared.close()}
+  });
+
+  await test('Concurrent posts and stale-tab likes preserve all records even when storage events are delayed', async () => {
+    const shared=await makeReviewContext();
+    await shared.addInitScript(()=>window.addEventListener('storage',event=>event.stopImmediatePropagation()));
+    try{
+      const a=await shared.newPage(),b=await shared.newPage();await openFeedOn(a);await openFeedOn(b);
+      await Promise.all([preparePostOn(a,'Concurrent A'),preparePostOn(b,'Concurrent B')]);
+      await Promise.all([a.locator('#saveFeedPost').click(),b.locator('#saveFeedPost').click()]);
+      for(const target of [a,b]){
+        await openFeedOn(target);await target.locator('.feed-nav [data-feed-view="profile"]').click();
+        assert.equal(await target.locator('#exploreGrid .explore-tile').count(),2);
+      }
+      await preparePostOn(a,'Third photo');await a.locator('#saveFeedPost').click();
+      await b.locator('.feed-nav [data-feed-view="home"]').click();
+      await b.locator('[data-post-id="crypto:0"]').click();await b.locator('#likePost').click();await b.locator('#closePost').click();
+      await a.locator('.feed-nav [data-feed-view="home"]').click();await a.locator('[data-post-id="crypto:1"]').click();
+      await b.locator('[data-post-id="crypto:2"]').click();
+      await Promise.all([a.locator('#likePost').click(),b.locator('#likePost').click()]);
+      await a.locator('#closePost').click();await b.locator('#closePost').click();
+      for(const target of [a,b]){
+        await openFeedOn(target);await target.locator('.feed-nav [data-feed-view="profile"]').click();
+        assert.equal(await target.locator('#exploreGrid .explore-tile').count(),3);
+        await target.locator('.feed-nav [data-feed-view="likes"]').click();
+        assert.deepEqual(new Set(await target.locator('#exploreGrid .explore-tile').evaluateAll(nodes=>nodes.map(n=>n.dataset.postId))),new Set(['crypto:0','crypto:1','crypto:2']));
+      }
+      persistenceReport.concurrentTabs={concurrentPhotosSaved:2,photosAfterStaleTabLike:3,distinctLikesAfterConcurrentWrites:3,storageEventsBlocked:true};
+    }finally{await shared.close()}
+  });
+
+  await test('Backspace in selects and anywhere in the composer keeps the draft and chosen image; Escape still works', async () => {
+    await open('explore');await start();await preparePostOn(page,'Keep this caption');
+    await page.locator('#postTheme').selectOption('animals');
+    for(const selector of ['#postTheme','#postImage','#closeComposer','#saveFeedPost']){
+      await page.locator(selector).focus();await page.keyboard.press('Backspace');
+      assert.ok(await page.locator('#exploreComposer').isVisible(),selector);
+      assert.equal(await page.locator('#postCaption').inputValue(),'Keep this caption');
+      assert.equal(await page.locator('#postTheme').inputValue(),'animals');
+      assert.equal(await page.locator('#postImage').evaluate(input=>input.files.length),1);
+      assert.equal(await page.evaluate(()=>selected),'__explore_live');
+    }
+    await page.keyboard.press('Escape');assert.equal(await page.locator('#exploreComposer').isVisible(),false);
+    assert.equal(await page.evaluate(()=>selected),'__explore_live');
+    await page.locator('.feed-nav [data-feed-view="search"]').click();await page.locator('#feedThemeFilter').focus();await page.keyboard.press('Backspace');
+    assert.equal(await page.evaluate(()=>selected),'__explore_live');assert.ok(await page.locator('#feedQuery').isVisible());
+    await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>selected),'explore');
+    persistenceReport.backspace={composerStayedOpen:true,captionPreserved:true,selectedThemePreserved:true,chosenPhotoPreserved:true,searchSelectStayedInFeed:true,escapeDismissesDialogThenExits:true};
   });
 
   await test('Offline file opening keeps all screens and models available; no external runtime requests', async () => {
@@ -620,5 +725,6 @@ async function test(name, run) {
   assert.deepEqual(errors, [], 'Browser exceptions');
   const report = { browser: await browser.version(), viewport: '390×844, DPR 2; 320×568, 768×1024, 1440×900', results, performance: performanceReport, browserErrors: errors, note: 'Desktop headless browser with touch emulation; no Android APK/AAB or physical-device validation.' };
   fs.writeFileSync(path.join(output, 'browser-results.json'), JSON.stringify(report, null, 2) + '\n');
+  fs.writeFileSync(path.join(output, 'persistence-results.json'), JSON.stringify(persistenceReport, null, 2) + '\n');
   console.log('PASS: ' + results.length + ' browser checks, no browser exceptions');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { if (browser) await browser.close(); if (server) server.kill(); });
