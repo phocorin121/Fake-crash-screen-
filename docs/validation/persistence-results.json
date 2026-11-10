@@ -1,0 +1,23 @@
+{
+  "legacyAndLiveTabs": {
+    "preservedLegacyPhotos": 1,
+    "photosAfterReloadInEachTab": 3,
+    "likesAfterReloadInEachTab": 2,
+    "draftAndPhotoSelectionPreserved": true,
+    "legacyRecordUnchanged": true
+  },
+  "concurrentTabs": {
+    "concurrentPhotosSaved": 2,
+    "photosAfterStaleTabLike": 3,
+    "distinctLikesAfterConcurrentWrites": 3,
+    "storageEventsBlocked": true
+  },
+  "backspace": {
+    "composerStayedOpen": true,
+    "captionPreserved": true,
+    "selectedThemePreserved": true,
+    "chosenPhotoPreserved": true,
+    "searchSelectStayedInFeed": true,
+    "escapeDismissesDialogThenExits": true
+  }
+}

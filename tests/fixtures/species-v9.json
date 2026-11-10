@@ -1,0 +1,142 @@
+[
+  {
+    "id": "roach",
+    "ja": "チャバネゴキブリ",
+    "en": "German Cockroach"
+  },
+  {
+    "id": "ant",
+    "ja": "クロヤマアリ（行列）",
+    "en": "Japanese Black Ant (Trail)"
+  },
+  {
+    "id": "spider",
+    "ja": "アシダカグモ",
+    "en": "Huntsman Spider"
+  },
+  {
+    "id": "centipede",
+    "ja": "ゲジ",
+    "en": "House Centipede"
+  },
+  {
+    "id": "silverfish",
+    "ja": "セイヨウシミ",
+    "en": "Silverfish"
+  },
+  {
+    "id": "ladybug",
+    "ja": "ナナホシテントウ",
+    "en": "Seven-spot Ladybird"
+  },
+  {
+    "id": "beetle",
+    "ja": "コガネムシ",
+    "en": "Scarab Beetle"
+  },
+  {
+    "id": "fruitfly",
+    "ja": "キイロショウジョウバエ",
+    "en": "Fruit Fly"
+  },
+  {
+    "id": "moth",
+    "ja": "ノシメマダラメイガ",
+    "en": "Indianmeal Moth"
+  },
+  {
+    "id": "mosquito",
+    "ja": "ヒトスジシマカ",
+    "en": "Asian Tiger Mosquito"
+  },
+  {
+    "id": "giantcentipede",
+    "ja": "オオムカデ",
+    "en": "Giant Centipede"
+  },
+  {
+    "id": "camelspider",
+    "ja": "ヒヨケムシ",
+    "en": "Camel Spider"
+  },
+  {
+    "id": "vinegaroon",
+    "ja": "サソリモドキ",
+    "en": "Vinegaroon"
+  },
+  {
+    "id": "whipspider",
+    "ja": "ウデムシ",
+    "en": "Tailless Whip Scorpion"
+  },
+  {
+    "id": "waterbug",
+    "ja": "タガメ",
+    "en": "Giant Water Bug"
+  },
+  {
+    "id": "molecricket",
+    "ja": "ケラ",
+    "en": "Mole Cricket"
+  },
+  {
+    "id": "millipede",
+    "ja": "オオヤスデ",
+    "en": "Giant Millipede"
+  },
+  {
+    "id": "earwig",
+    "ja": "ハサミムシ",
+    "en": "Earwig"
+  },
+  {
+    "id": "giantroach",
+    "ja": "オオゴキブリ",
+    "en": "Giant Cockroach"
+  },
+  {
+    "id": "scorpion",
+    "ja": "サソリ",
+    "en": "Scorpion"
+  },
+  {
+    "id": "booklouse",
+    "ja": "チャタテムシ",
+    "en": "Booklouse"
+  },
+  {
+    "id": "springtail",
+    "ja": "トビムシ",
+    "en": "Springtail"
+  },
+  {
+    "id": "mite",
+    "ja": "タカラダニ",
+    "en": "Red Velvet Mite"
+  },
+  {
+    "id": "flea",
+    "ja": "ネコノミ",
+    "en": "Cat Flea"
+  },
+  {
+    "id": "thrips",
+    "ja": "アザミウマ",
+    "en": "Thrips"
+  },
+  {
+    "id": "aphid",
+    "ja": "アブラムシ",
+    "en": "Aphid"
+  },
+  {
+    "id": "weevil",
+    "ja": "コクゾウムシ",
+    "en": "Rice Weevil"
+  },
+  {
+    "id": "carpetbeetle",
+    "ja": "ヒメマルカツオブシムシ",
+    "en": "Varied Carpet Beetle"
+  }
+]

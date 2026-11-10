@@ -1,0 +1,166 @@
+{
+  "browser": "157.0.4341.42",
+  "viewport": "390×844, DPR 2; 320×568, 768×1024, 1440×900",
+  "results": [
+    {
+      "name": "All 18 home cards open the matching preview and start experience",
+      "status": "passed",
+      "milliseconds": 63043
+    },
+    {
+      "name": "Three size screens contain all 28 exact bilingual species names and readable sizes; mixed and preferences persist",
+      "status": "passed",
+      "milliseconds": 59723
+    },
+    {
+      "name": "Settings opens Settings; localized controls, saved preferences and malformed storage recover",
+      "status": "passed",
+      "milliseconds": 6528
+    },
+    {
+      "name": "Taps, fog/smudge swipes, bubble dragging, restart and tap-to-flee work",
+      "status": "passed",
+      "milliseconds": 17723
+    },
+    {
+      "name": "Two-second exit survives small finger jitter; ordinary taps/swipes do not exit",
+      "status": "passed",
+      "milliseconds": 13016
+    },
+    {
+      "name": "Delayed starts wait five seconds; cancelled countdowns stay cancelled; Explore honors delay and long press",
+      "status": "passed",
+      "milliseconds": 22674
+    },
+    {
+      "name": "All seven fictional Explore themes, feed growth and language changes work",
+      "status": "passed",
+      "milliseconds": 29833
+    },
+    {
+      "name": "Reduced motion freezes creatures but preserves tap and exit; hidden-tab handler pauses animation",
+      "status": "passed",
+      "milliseconds": 10373
+    },
+    {
+      "name": "Gait stops with planted feet, turning is bounded, edges re-enter, ants avoid overlap and cache is bounded",
+      "status": "passed",
+      "milliseconds": 819
+    },
+    {
+      "name": "320px phone, tablet, desktop and DPR 2 layouts preserve controls and resize state",
+      "status": "passed",
+      "milliseconds": 4012
+    },
+    {
+      "name": "Battery simulation reaches zero and restarting restores it",
+      "status": "passed",
+      "milliseconds": 6272
+    },
+    {
+      "name": "Ten millipedes render with bounded caching; desktop frame timings recorded",
+      "status": "passed",
+      "milliseconds": 3389
+    },
+    {
+      "name": "Photo sprites are transparent, reset button is absent, backgrounds and uploaded photos persist",
+      "status": "passed",
+      "milliseconds": 11395
+    },
+    {
+      "name": "Photographic glass previews load, taps place cracks/holes, and static effects stop redrawing",
+      "status": "passed",
+      "milliseconds": 2630
+    },
+    {
+      "name": "Requested display effects have real previews and visible initial state; battery starts at 1%; dry-water stains are removed",
+      "status": "passed",
+      "milliseconds": 23522
+    },
+    {
+      "name": "Fingerprint ridges can be added and wiped; protector dust is visible, tappable, and restartable",
+      "status": "passed",
+      "milliseconds": 7143
+    },
+    {
+      "name": "Fictional photo posts open and close; all feed themes use the packaged image atlas",
+      "status": "passed",
+      "milliseconds": 3120
+    },
+    {
+      "name": "Reference LCD columns and dense failed-display rows render across the screen with reduced-motion stability",
+      "status": "passed",
+      "milliseconds": 3377
+    },
+    {
+      "name": "Battery caption uses the exact remaining-1-percent wording in both languages",
+      "status": "passed",
+      "milliseconds": 1298
+    },
+    {
+      "name": "Standalone spider is merged into Medium; hair replaces eyelashes and starts at one strand",
+      "status": "passed",
+      "milliseconds": 3737
+    },
+    {
+      "name": "All seven themes have 32 unique portrait posts, a finite end, and 224 distinct decoded photographs",
+      "status": "passed",
+      "milliseconds": 35857
+    },
+    {
+      "name": "Post view counts stay fixed across navigation, reload and Japanese/English formatting",
+      "status": "passed",
+      "milliseconds": 3456
+    },
+    {
+      "name": "All five navigation buttons, both top actions, search/filter, keyboard entry and dialog dismissal work",
+      "status": "passed",
+      "milliseconds": 3151
+    },
+    {
+      "name": "Likes save to a working favorites screen, survive reload and can be removed",
+      "status": "passed",
+      "milliseconds": 5316
+    },
+    {
+      "name": "Local photo creation, escaped captions and profile persistence work without network uploads",
+      "status": "passed",
+      "milliseconds": 5815
+    },
+    {
+      "name": "Failed local saves show errors and preserve the form; malformed feed storage recovers",
+      "status": "passed",
+      "milliseconds": 4684
+    },
+    {
+      "name": "Two tabs preserve legacy photos, independent posts and likes; storage updates do not erase a draft",
+      "status": "passed",
+      "milliseconds": 38531
+    },
+    {
+      "name": "Concurrent posts and stale-tab likes preserve all records even when storage events are delayed",
+      "status": "passed",
+      "milliseconds": 63997
+    },
+    {
+      "name": "Backspace in selects and anywhere in the composer keeps the draft and chosen image; Escape still works",
+      "status": "passed",
+      "milliseconds": 3396
+    },
+    {
+      "name": "Offline file opening keeps all screens and models available; no external runtime requests",
+      "status": "passed",
+      "milliseconds": 41599
+    }
+  ],
+  "performance": {
+    "sample": "10 photo-textured millipedes; desktop headless Edge, touch emulation, DPR 2",
+    "frames": 149,
+    "averageFps": 59.59811541094504,
+    "medianRenderMs": 0.5999999940395355,
+    "p95RenderMs": 1.300000011920929,
+    "cacheEntries": 28
+  },
+  "browserErrors": [],
+  "note": "Desktop headless browser with touch emulation; no Android APK/AAB or physical-device validation."
+}
