@@ -4,3 +4,9 @@ playwright-report/
 assets/source/
 docs/validation/atlas-alpha-check.png
 docs/validation/glass-alpha-check.png
+.build-cache/
+android/.gradle/
+android/**/build/
+android/local.properties
+android/**/*.keystore
+artifacts/

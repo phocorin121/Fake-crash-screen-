@@ -1,0 +1,65 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+def sharedWebRoot = rootProject.projectDir.parentFile
+def generatedWebAssets = layout.buildDirectory.dir('generated/webAssets')
+def debugKeyFile = rootProject.file('../.build-cache/android-user/debug.keystore')
+def prepareDebugKey = tasks.register('prepareDebugKey', Exec) {
+    onlyIf { !debugKeyFile.isFile() }
+    doFirst { debugKeyFile.parentFile.mkdirs() }
+    def keytool = new File(System.getProperty('java.home'), 'bin/keytool' + (System.getProperty('os.name').startsWith('Windows') ? '.exe' : ''))
+    commandLine keytool, '-genkeypair', '-keystore', debugKeyFile, '-storepass', 'android', '-keypass', 'android', '-alias', 'androiddebugkey', '-dname', 'CN=Android Debug,O=Android,C=US', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000'
+}
+def webFiles = ['index.html', 'arthropods.js', 'glass.js', 'screen-effects.js', 'explore.js', 'explore.css', 'ASSET_LICENSES.md']
+def syncWebAssets = tasks.register('syncWebAssets', Sync) {
+    from(sharedWebRoot) {
+        include webFiles
+        include 'assets/*.webp'
+    }
+    into(generatedWebAssets.map { it.dir('web') })
+    doFirst {
+        webFiles.each { if (!new File(sharedWebRoot, it).isFile()) throw new GradleException("Missing Web source: ${it}") }
+    }
+}
+
+android {
+    namespace 'io.github.phocorin121.prankscreen'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'io.github.phocorin121.prankscreen'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '0.1.0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        buildConfigField 'String', 'SHARE_URL', '"' + (providers.gradleProperty('shareUrl').getOrElse('').replace('\\', '\\\\').replace('"', '\\"')) + '"'
+    }
+    signingConfigs { debug { storeFile debugKeyFile } }
+    buildTypes {
+        debug { applicationIdSuffix '.debug'; versionNameSuffix '-debug' }
+        release { minifyEnabled false }
+    }
+    buildFeatures { buildConfig true }
+    sourceSets.main.assets.srcDir generatedWebAssets
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    lint { abortOnError true; checkReleaseBuilds true }
+    testOptions { animationsDisabled true }
+}
+
+tasks.named('preBuild').configure { dependsOn syncWebAssets }
+tasks.matching { it.name == 'validateSigningDebug' }.configureEach { dependsOn prepareDebugKey }
+
+dependencies {
+    implementation 'androidx.activity:activity-ktx:1.10.1'
+    implementation 'androidx.core:core-ktx:1.15.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+}

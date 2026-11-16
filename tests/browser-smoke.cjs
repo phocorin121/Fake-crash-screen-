@@ -190,6 +190,41 @@ async function test(name, run) {
     assert.equal(await page.evaluate(() => selected), 'explore');
   });
 
+  await test('Android back contract closes modal, feed subview, live effect and preview in order', async () => {
+    await open('explore'); await start();
+    await page.locator('[data-feed-view="search"]').first().click();
+    await page.locator('[data-feed-action="create"]').first().click();
+    assert.equal(await page.evaluate(() => handleAppBack()), true);
+    assert.equal(await page.locator('dialog[open]').count(), 0);
+    assert.equal(await page.evaluate(() => exploreSession.view), 'search');
+    assert.equal(await page.evaluate(() => handleAppBack()), true);
+    assert.equal(await page.evaluate(() => exploreSession.view), 'home');
+    assert.equal(await page.evaluate(() => handleAppBack()), true);
+    assert.equal(await page.evaluate(() => selected), 'explore');
+    assert.equal(await page.evaluate(() => handleAppBack()), true);
+    assert.equal(await page.evaluate(() => selected), null);
+    assert.equal(await page.evaluate(() => handleAppBack()), false);
+    await open('bleed'); await start();
+    assert.equal(await page.evaluate(() => handleAppBack()), true);
+    assert.equal(await stageVisible(), false);
+    assert.equal(await page.evaluate(() => selected), 'bleed');
+  });
+
+  await test('Native share receives selected language; Web sharing has no dummy URL and localizes failures', async () => {
+    await home();
+    await page.evaluate(() => {
+      window.AndroidHost={shareApp: language => { window.sharedLanguage=language; }};
+      lang='ja'; render();
+    });
+    await page.locator('#share').click();
+    assert.equal(await page.evaluate(() => sharedLanguage), 'ja');
+    await page.evaluate(() => { delete window.AndroidHost; Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>{window.sharedPayload=payload;throw Error('test');}}); });
+    await page.locator('#share').click();
+    assert.match(await page.locator('#shareStatus').textContent(), /共有できませんでした/);
+    assert.ok(!JSON.stringify(await page.evaluate(() => sharedPayload)).includes('http'));
+    await page.evaluate(() => { delete navigator.share; lang='en'; render(); });
+  });
+
   await test('All seven fictional Explore themes, feed growth and language changes work', async () => {
     for (const theme of ['crypto', 'dolls', 'potato', 'hobbies', 'women', 'men', 'animals']) {
       await open('explore'); await page.locator('[data-key="exploreTheme"]').selectOption(theme); await start();

@@ -1,0 +1,51 @@
+name: Android QA
+on:
+  push:
+    branches: [feature/android-release-qa]
+  pull_request:
+    paths: ['android/**', 'assets/**', '*.html', '*.js', '*.css', 'tests/**', 'tools/**', '.github/workflows/android-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Build, unit tests and Android Lint
+        run: bash android/gradlew -p android --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest --console=plain
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Browser regression
+        run: |
+          node tools/check.cjs
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+          node tests/browser-smoke.cjs
+      - name: Verify APK signature and packaged Web content
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs android/app/build/outputs/apk/debug/app-debug.apk
+          python tools/verify-apk.py android/app/build/outputs/apk/debug/app-debug.apk
+          sha256sum android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PrankScreen-debug
+          retention-days: 14
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/androidTest/debug/*.apk
+            android/app/build/reports/tests/
+            android/app/build/reports/lint-results-debug.*
+            docs/validation/browser-results.json

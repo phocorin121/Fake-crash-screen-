@@ -34,7 +34,7 @@ return e[5]
 }
 function standardChoices(){return choice('delay',[[0,'0s'],[5,'5s'],[10,'10s']],0)+choice('speed',[[.5,lang==='ja'?'遅い':'Slow'],[1,lang==='ja'?'普通':'Normal'],[1.7,lang==='ja'?'速い':'Fast']],1)+choice('strength',[[.6,lang==='ja'?'弱い':'Low'],[1,lang==='ja'?'普通':'Normal'],[1.5,lang==='ja'?'強い':'High']],1)+choice('sound',[[1,'ON'],[0,'OFF']],1)+choice('vibrate',[[1,'ON'],[0,'OFF']],1)}
 function render(){
-document.documentElement.lang=lang;app.classList.toggle('feed-live',selected==='__explore_live');
+document.documentElement.lang=lang;if(globalThis.AndroidHost&&typeof AndroidHost.setLanguage==='function')AndroidHost.setLanguage(lang);app.classList.toggle('feed-live',selected==='__explore_live');
 const head='<header><div class="tag">PRANK SCREEN / EFFECT LAB</div><select id="language">'+Object.keys(labels).map(code=>'<option value="'+code+'" '+(lang===code?'selected':'')+'>'+new Intl.DisplayNames([code],{type:'language'}).of(code)+'</option>').join('')+'</select></header>';
 if(selected==='__settings'){
 app.innerHTML=head+'<button class="secondary" id="back">'+t('back')+'</button><h1>'+t('settings')+'</h1><div class="panel">'+choice('sound',[[1,'ON'],[0,'OFF']],1)+choice('vibrate',[[1,'ON'],[0,'OFF']],1)+choice('speed',[[.5,lang==='ja'?'遅い':'Slow'],[1,lang==='ja'?'普通':'Normal'],[1.7,lang==='ja'?'速い':'Fast']],1)+choice('strength',[[.6,lang==='ja'?'弱い':'Low'],[1,lang==='ja'?'普通':'Normal'],[1.5,lang==='ja'?'強い':'High']],1)+'</div><p class="muted">'+t('note')+'</p>';
@@ -58,7 +58,7 @@ document.querySelectorAll('[data-key]').forEach(control=>control.onchange=()=>{s
 const back=document.getElementById('back');if(back)back.onclick=()=>{selected=null;render()};
 const launch=document.getElementById('start');if(launch)launch.onclick=start;
 const settingButton=document.getElementById('settings');if(settingButton)settingButton.onclick=()=>{selected='__settings';render()};
-const share=document.getElementById('share');if(share)share.onclick=()=>{if(navigator.share)navigator.share({title:'Prank Screen',text:'Prank Screen – Realistic Effects (prototype)'}).catch(()=>{});else alert('Prank Screen – Realistic Effects (prototype)')};
+const share=document.getElementById('share');if(share)share.onclick=shareApplication;
 const upload=document.getElementById('background-file');if(upload)upload.onchange=loadBackgroundFile;
 drawSpecimen();
 }
@@ -99,6 +99,20 @@ let delay=Math.max(0,Math.min(10,Number(cfg('delay',0))||0)),cd=document.getElem
 if(delay){cd.style.display='grid';cd.textContent=delay;countdownTimer=setInterval(()=>{delay--;cd.textContent=delay;if(delay<=0){clearInterval(countdownTimer);countdownTimer=0;cd.style.display='none';go()}},1000)}else go();
 }
 function go(){if(selected==='explore'){resetExploreSession();document.body.classList.remove('effect-active');stage.style.display='none';selected='__explore_live';render();scrollTo(0,0);return}running=true;last=performance.now();scheduleFrame()}
+function handleAppBack(){
+const dialog=document.querySelector('dialog[open]');if(dialog){dialog.close();return true}
+if(selected==='__explore_live'){if(exploreSession.view!=='home')navigateExplore('home');else exitExplore();return true}
+if(stage.style.display==='block'||running){exit();return true}
+if(selected){selected=null;render();scrollTo(0,0);return true}
+return false
+}
+async function shareApplication(){
+const text=lang==='ja'?'Prank Screen：画面効果を楽しむアプリです。':'Prank Screen — screen effects for harmless fun.';
+if(globalThis.AndroidHost&&typeof AndroidHost.shareApp==='function'){AndroidHost.shareApp(lang);return}
+let status=document.getElementById('shareStatus');if(!status){status=document.createElement('p');status.id='shareStatus';status.setAttribute('role','status');app.append(status)}
+try{if(navigator.share)await navigator.share({title:'Prank Screen',text});else if(navigator.clipboard){await navigator.clipboard.writeText(text);status.textContent=lang==='ja'?'共有する文章をコピーしました。':'The sharing text was copied.'}else status.textContent=lang==='ja'?'このブラウザーでは共有できません。':'Sharing is unavailable in this browser.'}catch(error){if(error.name!=='AbortError')status.textContent=lang==='ja'?'共有できませんでした。もう一度お試しください。':'Could not share. Please try again.'}
+}
+function vibrateDevice(milliseconds){if(globalThis.AndroidHost&&typeof AndroidHost.vibrate==='function')AndroidHost.vibrate(milliseconds);else if(navigator.vibrate)navigator.vibrate(milliseconds)}
 function exit(){document.body.classList.remove('effect-active');running=false;cancelAnimationFrame(raf);raf=0;clearInterval(countdownTimer);countdownTimer=0;clearTimeout(hold);state.down=false;stage.style.display='none';document.getElementById('countdown').style.display='none'}
 
 window.addEventListener('keydown',e=>{if(e.defaultPrevented)return;const dialogOpen=document.querySelector('dialog[open]');if(e.key==='Backspace'&&(dialogOpen||e.target.closest('input,textarea,select,[contenteditable]')))return;if(e.key==='Escape'&&dialogOpen)return;if(e.key==='Escape'||e.key==='Backspace'){if(selected==='__explore_live')exitExplore();else exit()}});
@@ -106,11 +120,11 @@ window.addEventListener('resize',()=>{drawSpecimen();if(stage.style.display==='b
 document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);raf=0;clearTimeout(hold);clearTimeout(exploreHold);state.down=false;if(!document.hidden){last=performance.now();scheduleFrame()}});
 motionQuery.addEventListener('change',()=>{last=performance.now();scheduleFrame()});
 function sound(){if(+cfg('sound',1)===0)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();let o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(360,ac.currentTime);o.frequency.exponentialRampToValueAtTime(75,ac.currentTime+.12);g.gain.setValueAtTime(.055,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.15);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.16)}catch(e){}}function interact(x,y,move){
-if(ScreenEffects.interact(selected,state,x,y,move)){if(selected==='bleed'&&!move){sound();if(+cfg('vibrate',1)&&navigator.vibrate)navigator.vibrate(35)}return}
+if(ScreenEffects.interact(selected,state,x,y,move)){if(selected==='bleed'&&!move){sound();if(+cfg('vibrate',1))vibrateDevice(35)}return}
 const p={x,y,r:rnd(15,40),a:rnd(0,7),born:state.time};
 if(selected==='fog'){state.marks.push({...p,r:move?34:45});if(state.marks.length>450)state.marks.shift()}
 else if(selected==='peel'){const near=state.marks.find(m=>Math.hypot(m.x-x,m.y-y)<m.r+35);if(near){near.x=x;near.y=y;near.r=Math.min(65,near.r+1)}else state.marks.push({...p,r:14})}
-else if(!move&&['broken','hole'].includes(selected)){state.marks.push(p);sound();if(+cfg('vibrate',1)&&navigator.vibrate)navigator.vibrate(35)}
+else if(!move&&['broken','hole'].includes(selected)){state.marks.push(p);sound();if(+cfg('vibrate',1))vibrateDevice(35)}
 else if(!move&&selected==='green')state.marks.push({x,w:rnd(.5,2.5)});
 else if(!move&&isCreature())Arthropods.flee(state.entities,x,y);
 }

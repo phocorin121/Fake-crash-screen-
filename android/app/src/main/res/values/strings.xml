@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Prank Screen</string>
+    <string name="share_title">Share app</string>
+    <string name="share_description">Prank Screen — screen effects for harmless fun.</string>
+    <string name="load_error">Could not load the screen. Try again. If the problem continues, update Android System WebView.</string>
+    <string name="retry">Try again</string>
+    <string name="photo_error">Could not open the photo picker. Choose another photo app.</string>
+    <string name="share_error">No app is available to share this text.</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Prank Screen</string>
+    <string name="share_title">アプリを共有</string>
+    <string name="share_description">Prank Screen：画面効果を楽しむアプリです。</string>
+    <string name="load_error">画面を読み込めませんでした。再試行してください。改善しない場合はAndroid System WebViewを更新してください。</string>
+    <string name="retry">再試行</string>
+    <string name="photo_error">写真の選択画面を開けませんでした。別の写真アプリを選んでください。</string>
+    <string name="share_error">共有できるアプリが見つかりませんでした。</string>
+</resources>
