@@ -130,6 +130,7 @@ function visibleFeedPosts(){
   return posts;
 }
 function feedResultsMarkup(){
+  if(exploreSession.view==='home')return endlessFeedMarkup();
   const posts=visibleFeedPosts(),shown=posts.slice(0,exploreSession.limit);
   const empty=exploreSession.view==='likes'?feedText('noLikes'):exploreSession.view==='profile'?feedText('noOwnPosts'):feedText('noResults');
   const unit=new Intl.PluralRules(lang).select(posts.length)==='one'?feedText('resultOne'):feedText('results');
@@ -145,6 +146,7 @@ function exploreMarkup(){
   return '<button class="secondary" id="exploreExit">'+feedText('back')+'</button><div class="explore-frame"><div class="explore-top"><strong>DISCOVER <small>• DEMO</small></strong><div class="feed-top-actions">'+feedNavButton('search',true)+feedNavButton('likes',true)+'</div></div><p class="explore-note">'+feedText(getExploreData().posts.length?'mixedFiction':'fiction')+'</p><section id="exploreContent">'+feedContentMarkup()+'</section></div><nav class="explore-bar feed-nav" aria-label="'+feedText('home')+'">'+['home','search','create','likes','profile'].map(key=>feedNavButton(key)).join('')+'</nav><p id="feedStatus" role="status" class="feed-status"></p><p class="explore-disclaimer">'+feedText('disclaimer')+'</p>';
 }
 function setupExploreScroll(){
+  measureFeedRows();
   exploreObserver?.disconnect();const marker=document.getElementById('feedMore');if(!marker)return;
   exploreObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))moreExplorePosts()},{rootMargin:'60px'});
   exploreObserver.observe(marker);
@@ -156,8 +158,46 @@ function refreshExploreContent(){
   document.querySelectorAll('[data-feed-view]').forEach(button=>{if(button.dataset.feedView===exploreSession.view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});
   setupExploreScroll();
 }
-function moreExplorePosts(){const count=visibleFeedPosts().length;if(exploreSession.limit>=count)return;exploreSession.limit=Math.min(count,exploreSession.limit+12);refreshFeedResults()}
-function navigateExplore(view){exploreSession.view=view;exploreSession.limit=18;refreshExploreContent();scrollTo(0,0);if(view==='search')document.getElementById('feedQuery').focus({preventScroll:true})}
+// Shuffle within eight-photo blocks on later passes: all 32 photos appear in
+// each pass, with at least 24 other photos between repeats across boundaries.
+function repeatFeedPost(posts,index){
+  const cycle=Math.floor(index/posts.length),position=index%posts.length;
+  if(!cycle)return posts[position];
+  const start=Math.floor(position/8)*8,block=posts.slice(start,start+8);
+  let seed=2166136261;for(const c of posts[0].theme+':'+cycle+':'+start)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;
+  for(let i=block.length-1;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const j=seed%(i+1);[block[i],block[j]]=[block[j],block[i]]}
+  return block[position-start];
+}
+function endlessFeedMarkup(){
+  const posts=visibleFeedPosts(),own=posts.filter(p=>p.image),packaged=posts.filter(p=>!p.image);
+  const start=exploreSession.windowStart||0,end=Math.min(exploreSession.limit,start+90),items=[];
+  for(let i=start;i<end;i++){
+    const post=i<own.length?own[i]:repeatFeedPost(packaged,i-own.length);
+    items.push(exploreCard(post).replace('data-post-id=', 'data-feed-index="'+i+'" data-post-id='));
+  }
+  const pitch=exploreSession.rowPitch||((Math.min(innerWidth,580)-12)/3*4/3+3);
+  return '<div id="feedTopSpace" aria-hidden="true" style="height:'+(start/3*pitch)+'px"></div><div class="explore-grid" id="exploreGrid">'+items.join('')+'</div><div id="feedMore"><button type="button" class="secondary" data-feed-action="more">'+feedText('more')+'</button></div>';
+}
+function measureFeedRows(){
+  const tile=document.querySelector('#exploreGrid .explore-tile');if(!tile)return;
+  exploreSession.rowPitch=tile.getBoundingClientRect().height+parseFloat(getComputedStyle(tile.parentElement).rowGap||0);
+  const spacer=document.getElementById('feedTopSpace');if(spacer)spacer.style.height=((exploreSession.windowStart||0)/3*exploreSession.rowPitch)+'px';
+}
+function restoreEarlierFeedRows(){
+  if(exploreSession.view!=='home'||!exploreSession.windowStart)return;
+  const spacer=document.getElementById('feedTopSpace');if(!spacer)return;
+  const top=spacer.getBoundingClientRect().top+scrollY,pitch=exploreSession.rowPitch;
+  if(scrollY>=top+spacer.offsetHeight-pitch*2)return;
+  exploreSession.windowStart=Math.max(0,Math.floor((scrollY-top)/pitch/4)*12);refreshFeedResults();
+}
+function moreExplorePosts(){
+  if(exploreSession.view==='home'){
+    measureFeedRows();const end=Math.min(exploreSession.limit,(exploreSession.windowStart||0)+90)+12;
+    exploreSession.limit=Math.max(exploreSession.limit,end);exploreSession.windowStart=Math.max(0,end-90);refreshFeedResults();return;
+  }
+  const count=visibleFeedPosts().length;if(exploreSession.limit>=count)return;exploreSession.limit=Math.min(count,exploreSession.limit+12);refreshFeedResults();
+}
+function navigateExplore(view){exploreSession.view=view;exploreSession.limit=18;exploreSession.windowStart=0;refreshExploreContent();scrollTo(0,0);if(view==='search')document.getElementById('feedQuery').focus({preventScroll:true})}
 function showExplorePost(id){
   const post=allFeedPosts().find(p=>p.id===id);if(!post)return;
   let dialog=document.getElementById('explorePost');if(!dialog){dialog=document.createElement('dialog');dialog.id='explorePost';document.body.append(dialog)}
@@ -211,6 +251,8 @@ function exitExplore(){
 function bindExplore(){
   exploreController.abort();exploreController=new AbortController();exploreObserver?.disconnect();clearTimeout(exploreHold);
   const signal=exploreController.signal;
+  window.addEventListener('scroll',restoreEarlierFeedRows,{signal,passive:true});
+  window.addEventListener('resize',()=>{measureFeedRows();restoreEarlierFeedRows()},{signal,passive:true});
   document.getElementById('exploreExit').onclick=exitExplore;
   app.addEventListener('click',e=>{
     const nav=e.target.closest('[data-feed-view]');if(nav){navigateExplore(nav.dataset.feedView);return}

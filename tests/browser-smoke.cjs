@@ -10,8 +10,12 @@ const results = [];
 let browser, server;
 let performanceReport;
 const persistenceReport={};
+let runTests = !process.env.TEST_FROM;
 
 async function test(name, run) {
+  if(process.env.TEST_MATCH&&!new RegExp(process.env.TEST_MATCH).test(name))return;
+  if(!runTests && name.includes(process.env.TEST_FROM))runTests=true;
+  if(!runTests)return;
   const start = Date.now();
   await run();
   results.push({ name, status: 'passed', milliseconds: Date.now() - start });
@@ -40,12 +44,15 @@ async function test(name, run) {
     await page.evaluate(() => { if (selected === '__explore_live') exitExplore(); exit(); selected = null; settings.delay = 0; render(); });
   };
   const open = async id => { await home(); await page.locator(`[data-id="${id}"]`).click(); };
-  const start = async () => { await page.locator('#start').click(); await page.waitForTimeout(90); };
+  const start = async () => {
+    await page.locator('#start').click();
+    await page.waitForFunction(() => !!document.getElementById('secret-view') || selected==='__explore_live' || document.getElementById('countdown').style.display==='grid' || (running && (raf===0 || state.time>0)));
+  };
   const stageVisible = () => page.locator('#stage').isVisible();
 
-  await test('All 18 home cards open the matching preview and start experience', async () => {
+  await test('All 19 home cards open the matching preview and start experience', async () => {
     const ids = await page.locator('[data-id]').evaluateAll(nodes => nodes.map(n => n.dataset.id));
-    assert.equal(ids.length, 18);
+    assert.equal(ids.length, 19);
     for (const id of ids) {
       await open(id);
       assert.equal(await page.evaluate(() => selected), id);
@@ -56,6 +63,8 @@ async function test(name, run) {
         assert.ok(await page.locator('#exploreGrid').isVisible());
         assert.match(await page.locator('.explore-disclaimer').textContent(), /Fictional/);
         await page.locator('#exploreExit').click();
+      } else if(id==='secret'){
+        assert.ok(await page.locator('#secret-time').isVisible());await page.keyboard.press('Escape');
       } else {
         assert.ok(await stageVisible(), id);
         assert.equal(await page.evaluate(() => getComputedStyle(document.body).overflow), 'hidden');
@@ -70,6 +79,11 @@ async function test(name, run) {
     }
   });
 
+  await test('Two-person secret clock joins lights, hides on release, preserves exit and keeps words private', async () => {
+    await require('./secret-message.cjs').run({page,output});
+    await page.locator('#language').selectOption('en');
+  });
+
   await test('Three size screens contain all 28 exact bilingual species names and readable sizes; mixed and preferences persist', async () => {
     const expected = require('./fixtures/species-v9.json'), visited = [];
     assert.deepEqual(await page.evaluate(() => Arthropods.species.map(({ id, ja, en }) => ({ id, ja, en }))), expected);
@@ -77,7 +91,7 @@ async function test(name, run) {
       await open(card);
       const catalogue = await page.evaluate(group => Arthropods.species.filter(p => p.group === group).map(({ id, en, ja }) => ({ id, en, ja })), group);
       assert.ok(catalogue.length > 0);
-      assert.equal(await page.locator('[data-key^="bugType"] option').count(), catalogue.length + 2);
+      assert.equal(await page.locator('[data-key^="bugType"] option').count(), expected.length + 2);
       for (const p of catalogue) {
         visited.push(p.id);
         assert.equal(await page.locator('[data-key^="bugType"] option[value="' + p.id + '"]').textContent(), p.en);
@@ -122,8 +136,12 @@ async function test(name, run) {
     assert.equal(await page.locator('h1').textContent(), '設定');
     await page.evaluate(() => { localStorage.prefs = '{bad'; localStorage.lang = 'unsupported'; });
     await page.reload();
-    assert.equal(await page.locator('[data-id]').count(), 18);
+    assert.equal(await page.locator('[data-id]').count(), 19);
     await page.evaluate(() => { lang = 'en'; settings = { sound: 0, vibrate: 0 }; save(); render(); });
+  });
+
+  await test('Pending launches cancel and photo storage failures preserve the latest image', async () => {
+    await require('./qa-regressions.cjs').run({page,output});
   });
 
   await test('Taps, fog/smudge swipes, bubble dragging, restart and tap-to-flee work', async () => {
@@ -221,8 +239,11 @@ async function test(name, run) {
     await page.waitForTimeout(350);
     assert.equal(await page.evaluate(() => state.time), time);
     assert.equal(await page.evaluate(() => raf), 0);
-    await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
-    await page.waitForTimeout(90); assert.ok(await page.evaluate(t => state.time > t && state.time - t < 200, time));
+    const resumed = await page.evaluate(() => {
+      delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(state.time))));
+    });
+    assert.ok(resumed > time && resumed - time < 80.001, 'Resume advances two bounded frames: '+JSON.stringify({before:time,after:resumed,delta:resumed-time}));
   });
 
   await test('Gait stops with planted feet, turning is bounded, edges re-enter, ants avoid overlap and cache is bounded', async () => {
@@ -335,6 +356,7 @@ async function test(name, run) {
       assert.ok(await page.locator('#screen-specimen').isVisible());
       const button = await page.locator('#start').boundingBox();
       assert.ok(button.y >= 0 && button.y + button.height <= 844, id + ' launch button is immediately available');
+      if(id==='backlight')await page.locator('[data-key="background"]').selectOption('dark');
       await start();
       if (id === 'bleed') {
         assert.ok(await page.evaluate(() => ScreenEffects.isReady('bleed') && state.marks.length === 1));
@@ -356,6 +378,7 @@ async function test(name, run) {
       }
       if (id === 'battery') assert.equal(await page.evaluate(() => state.batteryLevel), 1);
       await page.keyboard.press('Escape');
+      if(id==='backlight')await page.locator('[data-key="background"]').selectOption('light');
     }
   });
 
@@ -394,7 +417,7 @@ async function test(name, run) {
       let colored=0;for(let i=0;i<pixels.length;i+=4)if(Math.max(...pixels.slice(i,i+3))-Math.min(...pixels.slice(i,i+3))>14)colored++;
       return {colored,columns:state.lcdColumns,band:state.marks[0].w/W,raf};
     });
-    assert.ok(lcd.colored>60);assert.ok(lcd.columns>100);assert.ok(lcd.band>.4&&lcd.band<.5);assert.equal(lcd.raf,0);
+    assert.ok(lcd.colored>60,JSON.stringify(lcd));assert.ok(lcd.columns>100);assert.ok(lcd.band>.4&&lcd.band<.5);assert.equal(lcd.raf,0);
     await page.emulateMedia({reducedMotion:'reduce'});
     await open('glitch');await start();
     const fault=await page.evaluate(()=>{
@@ -438,40 +461,8 @@ async function test(name, run) {
     await page.locator('[data-key="hairCount"]').selectOption('1');
   });
 
-  await test('All seven themes have 32 unique portrait posts, a finite end, and 224 distinct decoded photographs', async () => {
-    const decodedPhotos=new Set();
-    for(const theme of ['crypto','dolls','potato','hobbies','women','men','animals']){
-      await open('explore');await page.locator('[data-key="exploreTheme"]').selectOption(theme);
-      assert.ok((await page.locator('.preview .feed-mini image').first().getAttribute('href')).endsWith(theme+'-feed.webp'));
-      await start();
-      for(let i=0;i<3&&(await page.locator('#exploreGrid .explore-tile').count())<32;i++){
-        const count=await page.locator('#exploreGrid .explore-tile').count();await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
-        await page.waitForFunction(previous=>document.querySelectorAll('#exploreGrid .explore-tile').length>previous,count,{timeout:5000});
-      }
-      const tiles=await page.locator('#exploreGrid .explore-tile').evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.postId,photo:n.dataset.photo,theme:n.dataset.theme,caption:n.dataset.caption,atlas:n.querySelector('image').getAttribute('href'),ratio:n.getBoundingClientRect().height/n.getBoundingClientRect().width,views:n.dataset.views})));
-      assert.equal(tiles.length,32);assert.equal(new Set(tiles.map(t=>t.id)).size,32);assert.equal(new Set(tiles.map(t=>t.photo)).size,32);assert.equal(new Set(tiles.map(t=>t.caption)).size,32);
-      assert.equal(tiles.filter(t=>t.atlas.endsWith(theme+'-snapshots.webp')).length,16);
-      assert.ok(tiles.every(t=>t.theme===theme&&t.ratio>1.25&&t.ratio<1.4));
-      assert.equal(await page.locator('#feedMore').count(),0);assert.ok(await page.locator('.feed-end').isVisible());
-      await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(100);assert.equal(await page.locator('#exploreGrid .explore-tile').count(),32);
-      assert.equal(await page.locator('#exploreGrid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),3);
-      for(const suffix of ['feed','snapshots']){
-        const fingerprints=await page.evaluate(async ({theme,suffix})=>{
-          const image=new Image();image.src='assets/'+theme+'-'+suffix+'.webp';await image.decode();
-          if(Math.abs(image.naturalWidth/image.naturalHeight-.75)>.005)throw Error('Atlas is not 3:4: '+theme);
-          const c=document.createElement('canvas');c.width=12;c.height=16;const g=c.getContext('2d');
-          return Array.from({length:16},(_,i)=>{g.drawImage(image,i%4*image.width/4,Math.floor(i/4)*image.height/4,image.width/4,image.height/4,0,0,12,16);return c.toDataURL()});
-        },{theme,suffix});assert.equal(new Set(fingerprints).size,16);fingerprints.forEach(p=>decodedPhotos.add(p));
-      }
-      await page.locator('#exploreGrid .explore-tile').nth(9).click();
-      assert.equal(await page.locator('#explorePost image').getAttribute('href'),tiles[9].atlas);assert.equal(await page.locator('#explorePost p').first().textContent(),tiles[9].caption);
-      assert.equal(await page.locator('#explorePost .post-views').getAttribute('data-views'),tiles[9].views);
-      await page.locator('#closePost').click();await page.locator('#language').selectOption('ja');
-      assert.equal(await page.locator('#exploreGrid .explore-tile').count(),32);assert.equal(new Set(await page.locator('#exploreGrid .tile-copy').allTextContents()).size,32);
-      await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:path.join(output,'v6-explore-'+theme+'.png'),scale:'css'});
-      await page.locator('#language').selectOption('en');await page.locator('#exploreExit').click();
-    }
-    assert.equal(decodedPhotos.size,224);
+  await test('Endless home feed, bounded rendering, finite saved lists and background-preserving light leaks', async () => {
+    await require('./endless-light.cjs').run({page,output});
   });
 
   await test('Post view counts stay fixed across navigation, reload and Japanese/English formatting', async () => {
@@ -678,7 +669,7 @@ async function test(name, run) {
     const offline = await browser.newContext({ offline: true });
     const local = await offline.newPage();
     await local.goto(require('node:url').pathToFileURL(path.join(root, 'index.html')).href);
-    assert.equal(await local.locator('[data-id]').count(), 18);
+    assert.equal(await local.locator('[data-id]').count(), 19);
     await local.locator('[data-id="bugs"]').click(); await local.locator('#start').click();
     assert.equal(await local.evaluate(() => Arthropods.species.length), 28);
     for(const theme of ['crypto','dolls','potato','hobbies','women','men','animals'])for(const suffix of ['feed','snapshots']){
@@ -690,6 +681,7 @@ async function test(name, run) {
   });
 
   // Repeatable visual evidence, with positions fixed only for screenshots.
+  if(!process.env.TEST_MATCH){
   await page.evaluate(() => { settings = { type: 'spider', count: 3, sound: 0, vibrate: 0 }; lang = 'ja'; });
   await open('bugs'); await page.screenshot({ path: path.join(output, 'after-preview.png'), fullPage: true, scale: 'css' });
   for (const type of ['spider', 'centipede']) {
@@ -722,8 +714,9 @@ async function test(name, run) {
     });
   });
   await page.screenshot({ path: path.join(output, 'anatomy-gallery.png'), scale: 'css' });
+  }
   assert.deepEqual(errors, [], 'Browser exceptions');
-  const report = { browser: await browser.version(), viewport: '390×844, DPR 2; 320×568, 768×1024, 1440×900', results, performance: performanceReport, browserErrors: errors, note: 'Desktop headless browser with touch emulation; no Android APK/AAB or physical-device validation.' };
+  const report = { browser: await browser.version(), viewport: '390×844, DPR 2; 320×568, 768×1024, 1440×900', results, selectedFrom: process.env.TEST_FROM || null, performance: performanceReport, browserErrors: errors, note: 'Desktop headless browser with touch emulation; no Android APK/AAB or physical-device validation.' };
   fs.writeFileSync(path.join(output, 'browser-results.json'), JSON.stringify(report, null, 2) + '\n');
   fs.writeFileSync(path.join(output, 'persistence-results.json'), JSON.stringify(persistenceReport, null, 2) + '\n');
   console.log('PASS: ' + results.length + ' browser checks, no browser exceptions');

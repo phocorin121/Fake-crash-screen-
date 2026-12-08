@@ -26,7 +26,11 @@
     if (type === 'bleed') s.marks.push({ x: W * .035, w: W * .43, a: 2.7 });
     if (type === 'pixels') for (let i = 0; i < 25; i++) s.marks.push({ x: random(20, W - 20), y: random(35, H - 35), c: i % 5, cluster: i < 4 });
     if (type === 'glitch') { s.glitchEpoch = -1; s.glitchOffset = 0; s.bands = []; }
-    if (type === 'backlight') s.marks.push({ x: -.04, y: .19, rx: .48, ry: .46, c: '189,193,228' }, { x: 1.03, y: .81, rx: .53, ry: .55, c: '225,204,169' }, { x: .18, y: 1.06, rx: .35, ry: .31, c: '160,177,219' });
+    if (type === 'backlight') s.marks.push(
+      { x: -.015, y: .19, rx: .24, ry: .19, c: '245,243,224', a: .95 },
+      { x: 1.015, y: .82, rx: .20, ry: .13, c: '218,229,246', a: .68 },
+      { x: .80, y: 1.008, rx: .16, ry: .075, c: '239,233,211', a: .42 }
+    );
     if (type === 'smudge') s.marks.push(fingerprint(W * .38, H * .35), { ...fingerprint(W * .68, H * .66), alpha: .32 });
     if (type === 'dust') for (let i = 0; i < 20; i++) s.marks.push(speck(W * (.12 + (i * .137) % .76), H * (.18 + (i * .193) % .66), i));
     if (type === 'hair') s.hairs = Array.from({length: Math.max(1,Math.min(10,Number(options.hairCount)||1))}, () => makeHair(random(W*.3,W*.7),random(H*.25,H*.7),W));
@@ -151,15 +155,27 @@
     }
   }
   function backlight(c, s, W, H, strength) {
-    c.fillStyle = '#07090f'; c.fillRect(0, 0, W, H);
-    for (const m of s.marks) {
-      c.save(); c.translate(m.x * W, m.y * H); c.scale(m.rx * W, m.ry * H);
-      const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-      g.addColorStop(0, 'rgba(' + m.c + ',' + Math.min(.48, .32 * strength) + ')');
-      g.addColorStop(.35, 'rgba(' + m.c + ',' + Math.min(.24, .14 * strength) + ')');
-      g.addColorStop(1, 'rgba(' + m.c + ',0)');
-      c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
+    const resized=surface(s,'backlightSurface',c),key=W+':'+H+':'+strength;
+    if(resized||s.backlightKey!==key){
+      s.backlightKey=key;
+      const ratio=c.canvas.width/W,g=s.backlightSurface.getContext('2d');
+      g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,g.canvas.width,g.canvas.height);g.scale(ratio,ratio);
+      for(const m of s.marks){
+        for(let layer=0;layer<4;layer++){
+          // Uneven lobes and a narrow pressure point at the bezel; no flicker.
+          const scale=layer===0?1:layer===1?.57:layer===2?.26:.07;
+          g.save();g.translate((m.x+(layer===1?.012:0))*W,(m.y+(layer===1?.026:layer===2?-.012:0))*H);
+          g.scale(m.rx*W*scale,m.ry*H*(layer===3?.44:scale));
+          const glow=g.createRadialGradient(0,0,0,0,0,1);
+          const alpha=Math.min(.86,[.17,.24,.44,.78][layer]*m.a*strength);
+          glow.addColorStop(0,'rgba('+m.c+','+alpha+')');
+          glow.addColorStop(.38,'rgba('+m.c+','+(alpha*.55)+')');glow.addColorStop(1,'rgba('+m.c+',0)');
+          g.fillStyle=glow;g.fillRect(-1,-1,2,2);g.restore();
+        }
+      }
     }
+    // Blend the cached light into the selected background instead of erasing it.
+    c.save();c.globalCompositeOperation='screen';c.drawImage(s.backlightSurface,0,0,W,H);c.restore();
   }
   function smudge(c, s, strength) {
     if (!printsLoaded) return;
@@ -237,7 +253,7 @@
   function preview(canvas, type, lang, compact = false, strength = 1, options = {}) {
     const W = canvas.clientWidth || 350, H = compact ? 95 : 220, ratio = Math.min(devicePixelRatio || 1, 2);
     canvas.width = W * ratio; canvas.height = H * ratio;
-    const c = canvas.getContext('2d'); c.scale(ratio, ratio); c.fillStyle = '#f0f0ec'; c.fillRect(0, 0, W, H);
+    const c = canvas.getContext('2d'); c.scale(ratio, ratio); c.fillStyle = type==='backlight'?'#101217':'#f0f0ec'; c.fillRect(0, 0, W, H);
     const s = { marks: [], time: 1100 }; init(type, s, W, H, options);
     if (type === 'hair') for(const [i,h] of s.hairs.entries()){
       h.x=s.hairs.length===1?W*.5:W*(.32+(i%3)*.18);h.y=s.hairs.length===1?H*.48:H*(.28+Math.floor(i/3)*.15);

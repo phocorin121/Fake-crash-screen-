@@ -1,0 +1,83 @@
+{
+  "themes": [
+    {
+      "theme": "crypto",
+      "logicalPosts": 318,
+      "minRepeatDistance": 25,
+      "maxMounted": 90
+    },
+    {
+      "theme": "dolls",
+      "logicalPosts": 318,
+      "minRepeatDistance": 25,
+      "maxMounted": 90
+    },
+    {
+      "theme": "potato",
+      "logicalPosts": 318,
+      "minRepeatDistance": 25,
+      "maxMounted": 90
+    },
+    {
+      "theme": "hobbies",
+      "logicalPosts": 318,
+      "minRepeatDistance": 25,
+      "maxMounted": 90
+    },
+    {
+      "theme": "women",
+      "logicalPosts": 318,
+      "minRepeatDistance": 25,
+      "maxMounted": 90
+    },
+    {
+      "theme": "men",
+      "logicalPosts": 318,
+      "minRepeatDistance": 25,
+      "maxMounted": 90
+    },
+    {
+      "theme": "animals",
+      "logicalPosts": 318,
+      "minRepeatDistance": 25,
+      "maxMounted": 90
+    }
+  ],
+  "light": {
+    "dark": {
+      "edge": [
+        120,
+        121,
+        113,
+        255
+      ],
+      "center": [
+        22,
+        24,
+        25,
+        255
+      ]
+    },
+    "light": {
+      "edge": [
+        249,
+        249,
+        246,
+        255
+      ],
+      "center": [
+        245,
+        244,
+        240,
+        255
+      ]
+    },
+    "backgrounds": [
+      "dark",
+      "light",
+      "photo",
+      "current page"
+    ],
+    "strength": true
+  }
+}
