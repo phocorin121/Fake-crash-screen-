@@ -1,0 +1,14 @@
+[
+  {
+    "check": "Back and Escape cancel pending asset starts; disabled launch prevents double starts; retry works",
+    "passed": true
+  },
+  {
+    "check": "Full storage shows a warning, retains existing saved data and keeps the new photo across restarts",
+    "passed": true
+  },
+  {
+    "check": "Latest photo selection wins, invalid images show errors, and large/extra-large labels differ in JP/EN",
+    "passed": true
+  }
+]
